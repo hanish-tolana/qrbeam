@@ -80,14 +80,26 @@ async function copyText(text) {
 const wake = {
   lock: null,
   wanted: false,
+  pending: false,
   async request() {
     this.wanted = true;
-    if (!('wakeLock' in navigator) || this.lock) return;
+    if (!('wakeLock' in navigator) || this.lock || this.pending) return;
+    this.pending = true;
     try {
-      this.lock = await navigator.wakeLock.request('screen');
-      this.lock.addEventListener('release', () => (this.lock = null));
+      const lock = await navigator.wakeLock.request('screen');
+      // release() may have been called while the request was pending: don't keep the screen on then.
+      if (!this.wanted) {
+        lock.release().catch(() => {});
+        return;
+      }
+      this.lock = lock;
+      lock.addEventListener('release', () => {
+        if (this.lock === lock) this.lock = null;
+      });
     } catch {
       /* not allowed right now; harmless */
+    } finally {
+      this.pending = false;
     }
   },
   release() {
@@ -268,6 +280,15 @@ dropzone.addEventListener('drop', (e) => {
   dropzone.classList.remove('over');
   const file = e.dataTransfer?.files?.[0];
   if (file) chooseFile(file);
+});
+// A file dropped anywhere but the drop zone must not make the browser open it in place of the app.
+document.addEventListener('dragover', (e) => {
+  if (!hasFiles(e) || dropzone.contains(e.target)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'none';
+});
+document.addEventListener('drop', (e) => {
+  if (hasFiles(e) && !dropzone.contains(e.target)) e.preventDefault();
 });
 // Dragging a file over the Send panel while "Text" is selected switches to "File".
 $('panel-send').addEventListener('dragenter', (e) => {
@@ -732,6 +753,8 @@ function drawRing() {
 const rx = {
   stream: null,
   scanning: false,
+  /** Bumped whenever the camera is (re)started or stopped, so stale starts and scan loops can tell. */
+  gen: 0,
   receiver: new Receiver(),
   decoder: null,
   deviceId: '',
@@ -862,6 +885,7 @@ function stopStream() {
 }
 
 function stopCamera() {
+  rx.gen++;
   rx.scanning = false;
   stopStream();
   clearInterval(rx.clockTimer);
@@ -897,6 +921,7 @@ async function startCamera(deviceId = '') {
   $('rx-error').hidden = true;
   if (!window.isSecureContext) return showRxError('insecure');
   if (!navigator.mediaDevices?.getUserMedia) return showRxError('unsupported');
+  const gen = ++rx.gen;
   stopStream();
   $('rx-status').textContent = 'Starting the camera…';
   const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
@@ -905,7 +930,15 @@ async function startCamera(deviceId = '') {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
   } catch (err) {
+    if (gen !== rx.gen) return; // stopped or restarted meanwhile
+    // The chosen camera is gone (e.g. unplugged): let Try again fall back to the default camera.
+    if (deviceId && (err?.name === 'OverconstrainedError' || err?.name === 'NotFoundError')) rx.deviceId = '';
     return showRxError(err?.name, err);
+  }
+  if (gen !== rx.gen) {
+    // Stopped, started again or left Receive while the camera was starting: don't leave this one running.
+    for (const track of stream.getTracks()) track.stop();
+    return;
   }
   await attachStream(stream, deviceId);
   populateCameras();
@@ -913,6 +946,7 @@ async function startCamera(deviceId = '') {
 
 /** Starts scanning from a camera stream. */
 async function attachStream(stream, deviceId = '') {
+  const gen = ++rx.gen;
   rx.stream = stream;
   const track = stream.getVideoTracks()[0];
   const settings = track?.getSettings ? track.getSettings() : {};
@@ -925,6 +959,7 @@ async function attachStream(stream, deviceId = '') {
   } catch {
     /* autoplay of a muted stream is allowed; ignore odd failures */
   }
+  if (gen !== rx.gen) return; // stopped while the video was starting
   $('rx-idle').hidden = true;
   $('rx-error').hidden = true;
   setLive(true);
@@ -935,7 +970,7 @@ async function attachStream(stream, deviceId = '') {
   rx.clockTimer = setInterval(updateStats, 500);
   brackets.relax(true);
   renderProgress();
-  scheduleScan();
+  scheduleScan(gen);
 }
 
 /** Receives from any MediaStream instead of the camera, e.g. a canvas.captureStream() (used to test without a camera). */
@@ -947,14 +982,16 @@ export function useStream(stream) {
 const scanCanvas = document.createElement('canvas');
 const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
 
-function scheduleScan() {
-  if (!rx.scanning) return;
-  if (typeof video.requestVideoFrameCallback === 'function') video.requestVideoFrameCallback(() => scanOnce());
-  else requestAnimationFrame(() => scanOnce());
+// One scan loop per camera start: a loop whose `gen` is out of date ends itself, so a callback still
+// pending from before Stop or a camera switch doesn't start a second loop next to the new one.
+function scheduleScan(gen) {
+  if (!rx.scanning || gen !== rx.gen) return;
+  if (typeof video.requestVideoFrameCallback === 'function') video.requestVideoFrameCallback(() => scanOnce(gen));
+  else requestAnimationFrame(() => scanOnce(gen));
 }
 
-async function scanOnce() {
-  if (!rx.scanning) return;
+async function scanOnce(gen) {
+  if (!rx.scanning || gen !== rx.gen) return;
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (vw && vh) {
@@ -968,7 +1005,7 @@ async function scanOnce() {
     scanCtx.drawImage(video, 0, 0, w, h);
     await processImageData(scanCtx.getImageData(0, 0, w, h));
   }
-  scheduleScan();
+  scheduleScan(gen);
 }
 
 /**
@@ -977,8 +1014,10 @@ async function scanOnce() {
  */
 export async function processImageData(image) {
   if (!rx.decoder) rx.decoder = createDecoder();
+  const gen = rx.gen;
   const { width, height } = image;
   const code = await rx.decoder.decode(image);
+  if (gen !== rx.gen) return 'stale'; // the camera was stopped or restarted while this image was decoding
   if (code?.corners) brackets.lock(mapToViewfinder(code.corners, width, height));
   else brackets.missed();
   return handleCode(code);
@@ -1076,6 +1115,7 @@ const sheet = $('rx-done');
 async function finish() {
   if (rx.finishing) return;
   rx.finishing = true;
+  rx.gen++;
   rx.scanning = false;
   rx.elapsed = rx.receiver.startedAt ? Date.now() - rx.receiver.startedAt : 0;
   stopStream();

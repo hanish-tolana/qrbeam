@@ -11,9 +11,11 @@ import {
   crc32,
   decodeFrame,
   decodeMeta,
+  deflateRaw,
   encodeFrame,
   encodeMeta,
   finishTransfer,
+  inflateRaw,
   preparePayload,
   sanitizeFileName,
   secondsPerLoop,
@@ -292,4 +294,59 @@ test('file names are sanitized', () => {
 test('utf8 helpers round trip', () => {
   const s = 'naïve café — 日本語 🚀';
   assert.equal(utf8Decode(utf8Encode(s)), s);
+});
+
+const hasLoneSurrogate = (s) => /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(s);
+
+test('file names: bidi controls are removed and shortening never splits an emoji', () => {
+  assert.equal(sanitizeFileName('invoice\u202Efdp.exe'), 'invoicefdp.exe');
+  assert.equal(sanitizeFileName('a\u2066b\u2069\u200Ec\u200F.txt'), 'abc.txt');
+  for (let pad = 100; pad < 125; pad++) {
+    const s = sanitizeFileName(`${'a'.repeat(pad)}${'🚀'.repeat(20)}.png`);
+    assert.ok(s.length <= 120 && s.endsWith('.png'), s);
+    assert.ok(!hasLoneSurrogate(s), `pad ${pad}`);
+  }
+  for (let pad = 0; pad < 4; pad++) {
+    const bytes = encodeMeta({ v: 1, kind: 'file', name: `${'x'.repeat(pad)}${'😀'.repeat(150)}.txt`, mime: 'text/plain', size: 1, csize: 1, z: false, crc: 1, total: 1 }, chunkSizeFor('small'));
+    const m = decodeMeta(bytes);
+    assert.ok(m.name.endsWith('.txt'));
+    assert.ok(!hasLoneSurrogate(m.name), `pad ${pad}: ${JSON.stringify(m.name)}`);
+  }
+});
+
+test('compressed data that unpacks to more than the stated size is rejected without unpacking it all', async () => {
+  const big = new Uint8Array(6 * 1024 * 1024); // 6 MB of zeros deflates to a few KB
+  const z = await deflateRaw(big);
+  assert.ok(z.length < 20_000);
+  await assert.rejects(() => inflateRaw(z, 1000), /larger than expected/);
+  assert.equal((await inflateRaw(z)).length, big.length, 'no limit by default');
+
+  const t = buildTransfer({ data: z, kind: 'file', name: 'bomb.bin', size: 1000, crc: 0, compressed: true, chunkSize: chunkSizeFor('large') });
+  const rx = new Receiver();
+  for (const f of [t.meta, ...t.frames]) rx.accept(f);
+  assert.ok(rx.complete);
+  await assert.rejects(() => finishTransfer(rx), /integrity/);
+});
+
+test('damaged compressed data gives the integrity message, not a raw decompressor error', async () => {
+  const t = await transferOf(utf8Encode('compress me please '.repeat(500)), { kind: 'text', name: '', mime: '' });
+  assert.equal(t.total, 1);
+  const frame = t.frames[0].slice();
+  frame[HEADER_SIZE] ^= 0xff; // break the first deflate block header
+  const rx = new Receiver();
+  rx.accept(t.meta);
+  rx.accept(frame);
+  assert.ok(rx.complete);
+  await assert.rejects(() => finishTransfer(rx), /integrity check/);
+});
+
+test('a very long MIME type on a big file at the smallest code size still fits: the type is dropped, the name kept', () => {
+  const mime = `application/${'x'.repeat(88)}`; // 100 characters, the most the sender keeps
+  const meta = { v: 1, kind: 'file', name: 'slides.pptx', mime, size: 5242880, csize: 5242880, z: false, crc: 4294967295, total: 25956 };
+  const bytes = encodeMeta(meta, chunkSizeFor('small'));
+  assert.ok(bytes.length <= chunkSizeFor('small'));
+  const m = decodeMeta(bytes);
+  assert.equal(m.name, 'slides.pptx');
+  assert.equal(m.mime, 'application/octet-stream');
+  assert.equal(decodeMeta(encodeMeta({ ...meta, size: 10, csize: 10, crc: 1, total: 1 }, chunkSizeFor('small'))).mime, mime, 'kept when it fits');
 });

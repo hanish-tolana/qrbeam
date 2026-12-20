@@ -88,20 +88,29 @@ export function formatBytes(n) {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** The first `n` UTF-16 units of `s`, without cutting a surrogate pair (an emoji, say) in half. */
+function sliceUnits(s, n) {
+  let end = Math.max(0, n);
+  const c = s.charCodeAt(end - 1);
+  if (end < s.length && c >= 0xd800 && c <= 0xdbff) end--;
+  return s.slice(0, end);
+}
+
 const RESERVED_WIN = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 /** Makes a received file name safe to save on any OS. */
 export function sanitizeFileName(name) {
   let s = String(name ?? '')
     .normalize('NFC')
-    .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
+    // Control characters, and bidi controls that could disguise the extension ("a\u202Efdp.exe" shows as "aexe.pdf").
+    .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/[\\/]/g, '_')
     .replace(/[<>:"|?*]/g, '_')
     .replace(/^[\s.]+|[\s.]+$/g, '');
   if (s.length > 120) {
     const dot = s.lastIndexOf('.');
     const ext = dot > 0 && s.length - dot <= 12 ? s.slice(dot) : '';
-    s = s.slice(0, 120 - ext.length) + ext;
+    s = sliceUnits(s, 120 - ext.length) + ext;
   }
   if (!s) s = 'received-file';
   if (RESERVED_WIN.test(s)) s = `_${s}`;
@@ -149,18 +158,24 @@ export function decodeFrame(bytes) {
   };
 }
 
-/** Shortens the file name until the metadata JSON fits in one frame. */
+/** Shortens the file name (and as a last resort drops the type) until the metadata JSON fits in one frame. */
 export function encodeMeta(meta, maxBytes) {
   let name = meta.name || '';
   for (;;) {
     const json = JSON.stringify({ ...meta, name });
     const bytes = utf8Encode(json);
     if (bytes.length <= maxBytes) return bytes;
+    if (!name && meta.mime) {
+      // A very long MIME type: drop it (the receiver falls back to application/octet-stream) and fit the name again.
+      meta = { ...meta, mime: '' };
+      name = meta.name || '';
+      continue;
+    }
     if (!name) throw new Error('metadata does not fit in one frame');
     const dot = name.lastIndexOf('.');
     const ext = dot > 0 && name.length - dot <= 12 ? name.slice(dot) : '';
     const base = ext ? name.slice(0, dot) : name;
-    name = base.length > 1 ? base.slice(0, Math.floor(base.length * 0.75)) + ext : '';
+    name = base.length > 1 ? sliceUnits(base, Math.floor(base.length * 0.75)) + ext : '';
   }
 }
 
@@ -260,8 +275,31 @@ export function deflateRaw(bytes) {
   return pipeThrough(bytes, new CompressionStream('deflate-raw'));
 }
 
-export function inflateRaw(bytes) {
-  return pipeThrough(bytes, new DecompressionStream('deflate-raw'));
+/**
+ * Inflates raw deflate data, giving up once the output passes `maxBytes`, so a few crafted codes
+ * can't unpack into gigabytes and crash the page.
+ */
+export async function inflateRaw(bytes, maxBytes = Infinity) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts = [];
+  let len = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    len += value.length;
+    if (len > maxBytes) {
+      reader.cancel().catch(() => {});
+      throw new Error('inflated data is larger than expected');
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(len);
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
 }
 
 /**
@@ -398,15 +436,18 @@ export class Receiver {
  */
 export async function finishTransfer(receiver) {
   const meta = receiver.meta;
+  const integrityError = () => new Error('The received data did not pass the integrity check. Please try again.');
   let bytes = receiver.assemble();
   if (bytes.length !== meta.csize) throw new Error('The received data has the wrong size. Please try again.');
   if (meta.compressed) {
     if (!canCompress()) throw new Error('This browser cannot unpack compressed data. Please update your browser.');
-    bytes = await inflateRaw(bytes);
+    try {
+      bytes = await inflateRaw(bytes, meta.size);
+    } catch {
+      throw integrityError(); // damaged deflate data, or it unpacks to more than the stated size
+    }
   }
-  if (bytes.length !== meta.size || crc32(bytes) !== meta.crc) {
-    throw new Error('The received data did not pass the integrity check. Please try again.');
-  }
+  if (bytes.length !== meta.size || crc32(bytes) !== meta.crc) throw integrityError();
   const item = {
     kind: meta.kind,
     name: meta.kind === 'file' ? sanitizeFileName(meta.name) : 'text.txt',

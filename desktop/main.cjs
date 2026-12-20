@@ -4,7 +4,9 @@
 'use strict';
 
 const { app, BrowserWindow, Menu, net, protocol, session, shell, systemPreferences } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
+const { Readable } = require('node:stream');
 const { pathToFileURL } = require('node:url');
 const pkg = require('../package.json');
 
@@ -15,11 +17,14 @@ const cfg = pkg.desktop || {};
 const allowedPermissions = new Set(cfg.permissions || []);
 
 // Serve the web app from a private, secure origin so ES modules, fetch and storage behave like on the web.
+// "stream" lets <video> play from it (without it the explainer video never loads).
 protocol.registerSchemesAsPrivileged([
-  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
-if (!app.requestSingleInstanceLock()) app.quit();
+// Only one copy runs; opening it again focuses the existing window.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
 
 function isSafeExternal(url) {
   try {
@@ -74,13 +79,35 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(async () => {
-  protocol.handle(SCHEME, (request) => {
+  if (!gotLock) return; // a second copy: quit without ever opening a window
+  protocol.handle(SCHEME, async (request) => {
     const { host, pathname } = new URL(request.url);
     if (host !== 'local') return new Response('Not found', { status: 404 });
-    const rel = decodeURIComponent(pathname === '/' ? '/index.html' : pathname);
+    let rel;
+    try {
+      rel = decodeURIComponent(pathname === '/' ? '/index.html' : pathname);
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
     const filePath = path.normalize(path.join(APP_DIR, rel));
     if (!filePath.startsWith(APP_DIR + path.sep)) return new Response('Not found', { status: 404 });
-    return net.fetch(pathToFileURL(filePath).toString());
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+    if (!range) return net.fetch(pathToFileURL(filePath).toString()).catch(() => new Response('Not found', { status: 404 }));
+    // Byte ranges (206), so the video can seek.
+    const size = await fs.promises.stat(filePath).then((s) => s.size, () => -1);
+    if (size < 0) return new Response('Not found', { status: 404 });
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    return new Response(Readable.toWeb(fs.createReadStream(filePath, { start, end })), {
+      status: 206,
+      headers: {
+        'content-type': filePath.endsWith('.mp4') ? 'video/mp4' : 'application/octet-stream',
+        'content-length': String(end - start + 1),
+        'content-range': `bytes ${start}-${end}/${size}`,
+        'accept-ranges': 'bytes',
+      },
+    });
   });
 
   // Grant only the browser permissions this app declares; deny everything else.

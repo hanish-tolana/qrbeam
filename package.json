@@ -1,7 +1,7 @@
 {
   "name": "qrbeam",
   "productName": "QR Beam",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Send text and files between your phone and computer using animated QR codes. Works offline, nothing is uploaded.",
   "type": "module",
   "main": "desktop/main.cjs",
@@ -12,7 +12,13 @@
     "type": "git",
     "url": "https://github.com/hanish-tolana/qrbeam.git"
   },
-  "keywords": ["qr code", "file transfer", "offline", "air gap", "pwa"],
+  "keywords": [
+    "qr code",
+    "file transfer",
+    "offline",
+    "air gap",
+    "pwa"
+  ],
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "start": "electron .",
@@ -22,7 +28,12 @@
     "width": 1100,
     "height": 860,
     "background": "#0f1218",
-    "permissions": ["media", "clipboard-sanitized-write"]
+    "permissions": [
+      "media",
+      "clipboard-sanitized-write",
+      "fullscreen",
+      "screen-wake-lock"
+    ]
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -31,13 +42,24 @@
   "build": {
     "appId": "io.github.hanish-tolana.qrbeam",
     "productName": "QR Beam",
-    "files": ["app/**/*", "desktop/**/*", "package.json"],
+    "files": [
+      "app/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
     "directories": {
       "output": "dist",
       "buildResources": "build"
     },
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "artifactName": "QRBeam-Windows-Setup.${ext}"
     },
     "nsis": {
@@ -45,7 +67,14 @@
       "allowToChangeInstallationDirectory": true
     },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
       "category": "public.app-category.utilities",
       "artifactName": "QRBeam-Mac.${ext}",
       "hardenedRuntime": false,

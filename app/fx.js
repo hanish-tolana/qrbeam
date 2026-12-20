@@ -490,7 +490,11 @@ export function countUp(el, to, { from, duration = 900, format = (n) => Math.rou
 
 /** Runs a DOM update inside a View Transition when the browser supports it. */
 export function viewTransition(update) {
-  if (document.startViewTransition && !reducedMotion()) return document.startViewTransition(update);
+  if (document.startViewTransition && !reducedMotion()) {
+    const t = document.startViewTransition(update);
+    t.ready.catch(() => {}); // a transition skipped by a newer one rejects `ready`; that's expected, not an error
+    return t;
+  }
   update();
   return null;
 }
