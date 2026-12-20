@@ -2,7 +2,7 @@
 // a script error, a file that did not load, or a crashed window.   npx electron scripts/smoke.cjs
 'use strict';
 
-const { app } = require('electron');
+const { app, systemPreferences } = require('electron');
 const path = require('node:path');
 
 const problems = [];
@@ -50,5 +50,9 @@ function finish() {
 }
 
 setTimeout(finish, 45000); // never hang a CI job
+
+// On a Mac the app asks for camera access before it opens its window. Nobody can answer that
+// question on a test machine, so answer "no" here; the app must still open without the camera.
+if (systemPreferences.askForMediaAccess) systemPreferences.askForMediaAccess = async () => false;
 
 require(path.join(__dirname, '..', 'desktop', 'main.cjs'));
