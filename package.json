@@ -82,5 +82,9 @@
         "NSCameraUsageDescription": "QR Beam uses the camera to read QR codes shown on another screen."
       }
     }
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "minimatch@>=9.0.0": "^11.0.8"
   }
 }
