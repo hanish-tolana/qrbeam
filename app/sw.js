@@ -1,0 +1,72 @@
+// Offline support: keeps a copy of the app so it opens without internet after the first visit.
+// Bump CACHE when releasing a new version. The explainer video (media/) is never cached.
+const CACHE = 'qrbeam-v2';
+const ASSETS = [
+  './',
+  'index.html',
+  'glass.css',
+  'styles.css',
+  'fx.js',
+  'app.js',
+  'protocol.js',
+  'qr.js',
+  'geometry.js',
+  'decoder-worker.js',
+  'vendor/qrcode.mjs',
+  'vendor/jsQR.js',
+  'fonts/InterVariable-latin.woff2',
+  'fonts/InterVariable-latin-ext.woff2',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/apple-touch-icon.png',
+  'icons/favicon-32.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Serve from the cache right away and refresh the cached copy in the background.
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  // Video streams use Range requests (206 responses can't be cached); leave media to the network.
+  if (request.headers.has('range') || url.pathname.includes('/media/')) return;
+  event.respondWith(
+    caches.open(CACHE).then(async (cache) => {
+      const cached = await cache.match(request, { ignoreSearch: true });
+      const network = fetch(request)
+        .then((response) => {
+          if (response.status === 200) cache.put(request, response.clone()).catch(() => {});
+          return response;
+        })
+        .catch(() => null);
+      if (cached) {
+        event.waitUntil(network);
+        return cached;
+      }
+      const fresh = await network;
+      if (fresh) return fresh;
+      if (request.mode === 'navigate') return (await cache.match('index.html')) || Response.error();
+      return Response.error();
+    }),
+  );
+});

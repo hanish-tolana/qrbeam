@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>QR Beam explainer (video scene)</title>
+    <!-- Rendered to video with media/render.mjs. Uses the app's own design system. -->
+    <link rel="stylesheet" href="../app/glass.css" />
+    <link rel="stylesheet" href="../app/styles.css" />
+    <link rel="stylesheet" href="explainer.css" />
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true"><div class="aurora-layer"><i></i><i></i><i></i></div></div>
+
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11" /></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M19.5 9V4.5H15M4.5 15v4.5H9M19.5 15v4.5H15" /></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.2" /></symbol>
+      <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17.5 8.5A6.5 6.5 0 0 0 6 9.2M6.5 15.5A6.5 6.5 0 0 0 18 14.8" /><path d="M17.8 4.8v3.9h-3.9M6.2 19.2v-3.9h3.9" /></symbol>
+      <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3.5 3.5l17 17M8.8 16.2a4.6 4.6 0 0 1 6.4 0M5.3 12.7a9.6 9.6 0 0 1 4.3-2.4M14.4 10.3a9.6 9.6 0 0 1 4.3 2.4M2 9.2a14.5 14.5 0 0 1 4.1-2.6M11 5.5a14.5 14.5 0 0 1 11 3.7M12 20h.01" /></symbol>
+      <symbol id="i-upload-off" viewBox="0 0 24 24"><path d="M12 15V5m0 0-4 4m4-4 4 4" /><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /><path d="M3.5 3.5l17 17" /></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3.5 3.5l17 17" /><path d="M10.6 5.6A9.7 9.7 0 0 1 12 5.5c5 0 8.5 4.5 9.5 6.5a14 14 0 0 1-2.9 3.7M6.6 6.9C4.7 8.2 3.2 10.1 2.5 12c1 2 4.5 6.5 9.5 6.5 1.6 0 3.1-.5 4.4-1.2" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></symbol>
+      <symbol id="i-user-off" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /><path d="M3.5 3.5l17 17" /></symbol>
+    </svg>
+
+    <!-- 1. Hook -->
+    <section id="hook" class="layer">
+      <img class="hook-icon" src="../app/icons/icon-192.png" alt="" />
+      <p class="hook-line l1">No cable.</p>
+      <p class="hook-line l2">No internet.</p>
+      <p class="hook-line l3"><span>No account.</span></p>
+    </section>
+
+    <!-- 2. The sender: a computer window running QR Beam -->
+    <div id="laptop" class="glass">
+      <div class="win-bar">
+        <span class="win-dots"><i></i><i></i><i></i></span>
+        <span class="win-title"><img src="../app/icons/icon-192.png" alt="" />QR Beam</span>
+      </div>
+      <div class="win-body">
+        <div class="stage glass">
+          <div class="beam-glow" id="l-glow"></div>
+          <div class="beam-frame"><canvas id="l-qr" width="425" height="425"></canvas><span class="beam-sweep"></span></div>
+          <div class="beam-hud liquid pill">
+            <span class="btn liquid"><svg class="i"><use href="#i-pause" /></svg><span>Pause</span></span>
+            <span class="btn liquid icon"><svg class="i"><use href="#i-full" /></svg></span>
+            <span class="btn liquid danger"><svg class="i"><use href="#i-stop" /></svg>Stop</span>
+          </div>
+        </div>
+        <aside class="beam-side glass">
+          <p class="eyebrow"><span class="dot live"></span> Beaming</p>
+          <h2 class="headline beam-what" id="l-name">photo.png</h2>
+          <p class="muted small" id="l-summary"></p>
+          <div class="counter" id="l-counter">
+            <span class="counter-label" id="l-kind">frame</span>
+            <span class="counter-num"><span id="l-num">1</span><span class="counter-of"> of <span id="l-total"></span></span></span>
+          </div>
+          <div class="loop-bar"><span id="l-loop"></span></div>
+          <p class="small muted loop-line"><svg class="i"><use href="#i-loop" /></svg><span id="l-looptime"></span></p>
+          <div class="control">
+            <div class="control-head"><span class="label">Speed</span><span class="mono small" id="l-fps"></span></div>
+            <div class="fake-slider"></div>
+          </div>
+          <div class="control">
+            <span class="label">Code size</span>
+            <div class="fake-seg"><span>Small</span><span class="on">Medium</span><span>Large</span></div>
+          </div>
+          <p class="subtle small tips">Turn the brightness up and hold the other device 20–40 cm away. Missed codes come round again on the next loop.</p>
+        </aside>
+      </div>
+    </div>
+
+    <!-- 3. The receiver: a phone running QR Beam -->
+    <div id="phone">
+      <div class="phone-screen">
+        <div class="p-top">
+          <div class="p-seg liquid tinted"><span>Send</span><span class="on">Receive</span></div>
+        </div>
+        <div class="p-vf">
+          <canvas id="p-cam" width="324" height="324"></canvas>
+          <div class="brackets" id="p-br"><span class="br"><i></i><i></i></span><span class="br"><i></i><i></i></span><span class="br"><i></i><i></i></span><span class="br"><i></i><i></i></span></div>
+          <p class="p-pill liquid tinted pill" id="p-pill"><span class="dot"></span><span id="p-pill-text">Looking for QR Beam codes</span></p>
+          <span class="p-stop liquid tinted pill"><svg class="i"><use href="#i-stop" /></svg>Stop</span>
+        </div>
+        <div class="p-ring">
+          <canvas id="p-ring" width="400" height="400"></canvas>
+          <div class="p-ring-center"><strong id="p-pct">0%</strong><span id="p-count"></span></div>
+        </div>
+        <p class="p-status" id="p-status">Looking for QR Beam codes…</p>
+        <div class="p-dim" id="p-dim"></div>
+        <div class="p-sheet" id="p-sheet">
+          <div class="done-badge" id="p-badge">
+            <svg viewBox="0 0 64 64"><circle class="done-ring" id="p-badge-ring" cx="32" cy="32" r="28" /><path class="done-check" id="p-badge-check" d="M19 33l9 9 17-19" /></svg>
+          </div>
+          <h3>File received</h3>
+          <p>Checksum verified</p>
+          <div class="p-file">
+            <img src="../app/icons/icon-192.png" alt="" />
+            <div><b id="p-file-name"></b><span id="p-file-size"></span></div>
+          </div>
+          <div class="p-actions"><span class="btn">Share</span><span class="btn primary">Download</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Privacy beat -->
+    <section id="offline" class="layer">
+      <div class="privacy-orb"><svg class="i"><use href="#i-offline" /></svg></div>
+      <div class="chips">
+        <span class="chip-big liquid tinted pill" id="chip-1"><svg class="i"><use href="#i-upload-off" /></svg>No uploads</span>
+        <span class="chip-big liquid tinted pill" id="chip-2"><svg class="i"><use href="#i-eye-off" /></svg>No analytics</span>
+        <span class="chip-big liquid tinted pill" id="chip-3"><svg class="i"><use href="#i-user-off" /></svg>No sign-in</span>
+      </div>
+    </section>
+
+    <!-- 5. End card -->
+    <section id="end" class="layer">
+      <img src="../app/icons/icon-192.png" alt="" />
+      <h2>QR Beam</h2>
+      <p class="tag">Send text and files between phone and computer, with light.</p>
+      <p class="plat">Free · Open source · Web · Windows · Mac</p>
+      <div class="url liquid tinted pill" id="url"></div>
+    </section>
+
+    <!-- Example numbers (computed by make-frames.mjs from the real file and settings) -->
+    <div class="example liquid tinted pill" id="example"><b>Example</b><span id="example-text"></span></div>
+
+    <!-- Captions: [data-in, data-out] in seconds -->
+    <div class="cap liquid tinted" data-in="4.8" data-out="10.0">Pick a file. QR Beam turns it into a loop of QR codes.</div>
+    <div class="cap liquid tinted" data-in="10.0" data-out="13.9">The codes play on screen, over and over.</div>
+    <div class="cap liquid tinted" data-in="14.2" data-out="18.4">Point your phone. The brackets lock on.</div>
+    <div class="cap liquid tinted" data-in="18.4" data-out="24.7">Each code lights a segment.<br />Missed ones come round again.</div>
+    <div class="cap liquid tinted" data-in="24.9" data-out="30.4">A photo moves from your PC to your phone in seconds.</div>
+    <div class="cap liquid tinted" data-in="30.6" data-out="33.6">Works offline. Nothing is uploaded.</div>
+
+    <script src="frames.js"></script>
+    <script src="explainer.js"></script>
+  </body>
+</html>

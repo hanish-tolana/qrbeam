@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob: mediastream:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>QR Beam: send text and files between phone and computer with QR codes</title>
+    <meta
+      name="description"
+      content="Send text and small files between your phone and computer using animated QR codes. Works offline. Nothing is uploaded. No account, no cable, no app store."
+    />
+    <meta name="theme-color" content="#0a0709" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f1ee" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preload" href="fonts/InterVariable-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="glass.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <!-- Icon sprite: rounded strokes, drawn with currentColor -->
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-beam" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6" /><path d="M7.4 7.4a6.5 6.5 0 0 0 0 9.2M16.6 7.4a6.5 6.5 0 0 1 0 9.2M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8" /></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.6A2.6 2.6 0 0 1 6.6 6h1.5l1.3-1.9h5.2L15.9 6h1.5A2.6 2.6 0 0 1 20 8.6v7.8a2.6 2.6 0 0 1-2.6 2.6H6.6A2.6 2.6 0 0 1 4 16.4z" /><circle cx="12" cy="12.4" r="3.3" /></symbol>
+      <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6.5h14M5 11.5h14M5 16.5h9" /></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z" /><path d="M14 3.5V8h4.5" /></symbol>
+      <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 15V4.5m0 0-4 4m4-4 4 4" /><path d="M5 14.5v3a2.5 2.5 0 0 0 2.5 2.5h9a2.5 2.5 0 0 0 2.5-2.5v-3" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 6.2v11.6l9.2-5.8z" /></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M19.5 9V4.5H15M4.5 15v4.5H9M19.5 15v4.5H15" /></symbol>
+      <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4.5V9H4.5M15 4.5V9h4.5M9 19.5V15H4.5M15 19.5V15h4.5" /></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.2" /></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" /><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" /></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5v11m0 0-4.2-4.2M12 15.5l4.2-4.2M5 19.5h14" /></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.5V4m0 0L8.2 7.8M12 4l3.8 3.8" /><path d="M7 10.5H6.5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H17" /></symbol>
+      <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3.5 3.5l17 17M8.8 16.2a4.6 4.6 0 0 1 6.4 0M5.3 12.7a9.6 9.6 0 0 1 4.3-2.4M14.4 10.3a9.6 9.6 0 0 1 4.3 2.4M2 9.2a14.5 14.5 0 0 1 4.1-2.6M11 5.5a14.5 14.5 0 0 1 11 3.7M12 20h.01" /></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2l7 2.8v5.1c0 4.4-2.9 8.2-7 9.7-4.1-1.5-7-5.3-7-9.7V6z" /><path d="M9 12.2l2.1 2.1 4-4.1" /></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.2 3 5.5 13.6h5.9L10.6 21l7.9-10.6h-6z" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8" /><path d="M12 7.6v5.2M12 16.4h.01" /></symbol>
+      <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="10.5" rx="1.8" /><path d="M2.5 19h19" /></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.8" width="10" height="18.4" rx="2.6" /><path d="M11 18h2" /></symbol>
+      <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17.5 8.5A6.5 6.5 0 0 0 6 9.2M6.5 15.5A6.5 6.5 0 0 0 18 14.8" /><path d="M17.8 4.8v3.9h-3.9M6.2 19.2v-3.9h3.9" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.4" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></symbol>
+      <symbol id="i-switch" viewBox="0 0 24 24"><path d="M4 9h13.5m0 0-3.5-3.5M17.5 9 14 12.5M20 15H6.5m0 0 3.5-3.5M6.5 15l3.5 3.5" /></symbol>
+    </svg>
+
+    <nav class="navbar liquid" aria-label="Main">
+      <a class="brand" href="#top"><img src="icons/icon-192.png" alt="" width="32" height="32" />QR Beam</a>
+      <div class="nav-actions">
+        <a class="btn plain sm hide-sm" href="#how">How it works</a>
+        <a class="btn plain sm hide-sm" href="#tour">Watch the tour</a>
+        <a class="btn liquid sm" href="https://github.com/hanish-tolana/qrbeam" rel="noopener">Source</a>
+      </div>
+    </nav>
+
+    <main class="wrap" id="top">
+      <header class="hero">
+        <p class="eyebrow"><span class="dot live" aria-hidden="true"></span> No cable · No internet · No account</p>
+        <h1 class="display hero-title">Beam it across. <span class="shine-text">Just light.</span></h1>
+        <p class="lead">Send text and files between your phone and computer with animated QR codes. Nothing is uploaded, and it works offline.</p>
+      </header>
+
+      <div class="mode-bar">
+        <div class="segmented liquid mode" id="mode" role="tablist" aria-label="Mode">
+          <button type="button" role="tab" id="tab-send" data-value="send" aria-controls="panel-send" aria-selected="true">
+            <svg class="i" aria-hidden="true"><use href="#i-beam" /></svg>Send
+          </button>
+          <button type="button" role="tab" id="tab-receive" data-value="receive" aria-controls="panel-receive" aria-selected="false">
+            <svg class="i" aria-hidden="true"><use href="#i-camera" /></svg>Receive
+          </button>
+        </div>
+      </div>
+
+      <!-- ============================== SEND ============================== -->
+      <section id="panel-send" class="panel" role="tabpanel" aria-labelledby="tab-send">
+        <div id="compose" class="compose glass">
+          <div class="compose-head">
+            <div>
+              <h2 class="headline">What do you want to send?</h2>
+              <p class="muted small">It becomes a loop of QR codes on this screen. The other device reads them with its camera.</p>
+            </div>
+            <div class="segmented kind" id="kind" role="tablist" aria-label="What to send">
+              <button type="button" role="tab" data-value="text" aria-selected="true" aria-controls="text-input">
+                <svg class="i" aria-hidden="true"><use href="#i-text" /></svg>Text
+              </button>
+              <button type="button" role="tab" data-value="file" aria-selected="false" aria-controls="file-input">
+                <svg class="i" aria-hidden="true"><use href="#i-file" /></svg>File
+              </button>
+            </div>
+          </div>
+
+          <div id="text-input" class="field text-field">
+            <label for="text" class="label">Text to send</label>
+            <textarea id="text" rows="6" placeholder="Paste a link, an address, a note, a Wi-Fi password…" spellcheck="false"></textarea>
+            <p id="text-count" class="subtle small count">0 characters</p>
+          </div>
+
+          <div id="file-input" class="file-field" hidden>
+            <label id="dropzone" class="dropzone" for="file">
+              <input type="file" id="file" class="visually-hidden" />
+              <span class="drop-orb" aria-hidden="true"><svg class="i"><use href="#i-drop" /></svg></span>
+              <span class="drop-title">Drop a file here</span>
+              <span class="drop-sub muted">or <span class="drop-link">choose one</span> · up to 5 MB, quickest under 300 KB</span>
+            </label>
+            <div id="file-info" class="file-chip" hidden>
+              <span class="file-chip-icon" aria-hidden="true"><svg class="i"><use href="#i-file" /></svg></span>
+              <span class="file-chip-text"><strong id="file-name"></strong><span id="file-size" class="muted small"></span></span>
+              <button type="button" class="btn icon" id="file-clear" aria-label="Remove file"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+            </div>
+          </div>
+
+          <p id="send-warning" class="notice warn" role="status" hidden></p>
+
+          <div class="compose-foot">
+            <p class="muted small privacy-line"><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>Stays on your devices. Only light travels between them.</p>
+            <button type="button" class="btn primary lg" id="start-send" disabled>
+              <svg class="i" aria-hidden="true"><use href="#i-beam" /></svg>Start beaming
+            </button>
+          </div>
+        </div>
+
+        <div id="beam" class="beam" hidden>
+          <div class="beam-layout">
+            <div id="stage" class="stage glass">
+              <div class="beam-glow" id="beam-glow" aria-hidden="true"></div>
+              <div class="beam-frame" id="beam-frame">
+                <canvas id="beam-canvas" role="img" aria-label="Animated QR code. Point the camera of the receiving device at it."></canvas>
+                <span class="beam-sweep" aria-hidden="true"></span>
+              </div>
+              <div class="beam-hud liquid pill" role="toolbar" aria-label="Beam controls">
+                <button type="button" class="btn liquid" id="pause" aria-pressed="false">
+                  <svg class="i" aria-hidden="true"><use href="#i-pause" /></svg><span>Pause</span>
+                </button>
+                <button type="button" class="btn liquid icon" id="fullscreen" aria-label="Full screen">
+                  <svg class="i" aria-hidden="true"><use href="#i-full" /></svg>
+                </button>
+                <button type="button" class="btn liquid icon" id="exit-fullscreen" aria-label="Exit full screen">
+                  <svg class="i" aria-hidden="true"><use href="#i-shrink" /></svg>
+                </button>
+                <button type="button" class="btn liquid danger" id="stop-send">
+                  <svg class="i" aria-hidden="true"><use href="#i-stop" /></svg>Stop
+                </button>
+              </div>
+            </div>
+
+            <aside class="beam-side glass" aria-label="Transfer">
+              <p class="eyebrow beam-state"><span class="dot live" id="beam-dot" aria-hidden="true"></span> <span id="beam-state">Beaming</span></p>
+              <h2 class="headline beam-what" id="beam-what">Text</h2>
+              <p class="muted small" id="beam-summary"></p>
+
+              <div class="counter" id="counter">
+                <span class="counter-label" id="frame-kind">frame</span>
+                <span class="counter-num"><span id="frame-num">1</span><span class="counter-of"> of <span id="frame-total">1</span></span></span>
+              </div>
+              <div class="loop-bar" aria-hidden="true"><span id="loop-fill"></span></div>
+              <p class="small muted loop-line"><svg class="i" aria-hidden="true"><use href="#i-loop" /></svg><span id="loop-time">One loop takes about 1 second</span></p>
+              <span id="beam-live" class="visually-hidden" aria-live="polite"></span>
+
+              <div class="control">
+                <div class="control-head">
+                  <label for="speed" class="label">Speed</label>
+                  <output id="speed-out" for="speed" class="mono small">8 codes/s</output>
+                </div>
+                <input type="range" class="slider" id="speed" min="4" max="15" step="1" value="8" />
+              </div>
+
+              <div class="control">
+                <span class="label" id="density-label">Code size</span>
+                <div class="segmented density" id="density" role="tablist" aria-labelledby="density-label">
+                  <button type="button" role="tab" data-value="small" aria-selected="false">Small</button>
+                  <button type="button" role="tab" data-value="medium" aria-selected="true">Medium</button>
+                  <button type="button" role="tab" data-value="large" aria-selected="false">Large</button>
+                </div>
+                <p class="subtle small" id="density-hint"></p>
+              </div>
+
+              <p class="subtle small tips">
+                Turn the brightness up and hold the other device 20–40 cm away. Missed codes come round again on the next loop, so keep pointing until it
+                finishes.
+              </p>
+            </aside>
+          </div>
+
+          <div id="plain-qr-card" class="plain-card glass" hidden>
+            <div class="plain-frame"><canvas id="plain-canvas" role="img" aria-label="Ordinary QR code containing the text"></canvas></div>
+            <div>
+              <p class="eyebrow">Also works without QR Beam</p>
+              <h2 class="headline">Any phone camera can read this one</h2>
+              <p class="muted">Short text fits in one ordinary QR code. Scan it with the normal camera app.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== RECEIVE ============================== -->
+      <section id="panel-receive" class="panel" role="tabpanel" aria-labelledby="tab-receive" hidden>
+        <div class="rx-layout">
+          <div class="viewfinder" id="viewfinder">
+            <video id="video" playsinline muted></video>
+            <div class="vf-vignette" aria-hidden="true"></div>
+            <div class="brackets" id="brackets" aria-hidden="true">
+              <span class="br"><i></i><i></i></span><span class="br"><i></i><i></i></span><span class="br"><i></i><i></i></span><span class="br"><i></i><i></i></span>
+            </div>
+
+            <p class="vf-status liquid tinted pill" id="vf-status" hidden><span class="dot" id="vf-dot" aria-hidden="true"></span><span id="vf-status-text">Looking for codes</span></p>
+
+            <div class="vf-controls liquid tinted pill" id="rx-tools" hidden>
+              <label class="cam-pick" id="camera-pick" hidden>
+                <span class="visually-hidden">Camera</span>
+                <svg class="i" aria-hidden="true"><use href="#i-switch" /></svg>
+                <select id="camera-select"></select>
+              </label>
+              <button type="button" class="btn liquid" id="stop-camera"><svg class="i" aria-hidden="true"><use href="#i-stop" /></svg>Stop</button>
+            </div>
+
+            <div class="vf-state" id="rx-idle">
+              <span class="state-orb" aria-hidden="true"><svg class="i"><use href="#i-camera" /></svg></span>
+              <h2 class="headline">Point at a beaming screen</h2>
+              <p class="muted">Start beaming on the other device, then start the camera here.</p>
+              <button type="button" class="btn primary lg" id="start-camera">
+                <svg class="i" aria-hidden="true"><use href="#i-camera" /></svg>Start camera
+              </button>
+              <p class="subtle small privacy-line"><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg>The camera picture never leaves this device.</p>
+            </div>
+
+            <div class="vf-state error" id="rx-error" role="alert" hidden>
+              <span class="state-orb danger" aria-hidden="true"><svg class="i"><use href="#i-alert" /></svg></span>
+              <h2 class="headline" id="rx-error-title">Camera blocked</h2>
+              <p class="muted" id="rx-error-text"></p>
+              <ol class="steps" id="rx-error-steps"></ol>
+              <button type="button" class="btn primary" id="rx-retry">Try again</button>
+            </div>
+          </div>
+
+          <aside class="rx-side glass" aria-label="Receive progress">
+            <div class="ring-wrap">
+              <canvas id="rx-ring" class="ring" aria-hidden="true"></canvas>
+              <div class="ring-center">
+                <strong id="rx-percent">0%</strong>
+                <span id="rx-rate" class="mono small muted">0.0 codes/s</span>
+              </div>
+            </div>
+            <div id="rx-bar" class="visually-hidden" role="progressbar" aria-label="Transfer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+            <div class="rx-stats">
+              <div><span class="label">Codes</span><strong id="rx-frames">–</strong></div>
+              <div><span class="label">Time</span><strong id="rx-time" class="mono">0:00</strong></div>
+            </div>
+            <p id="rx-status" class="rx-status muted small" aria-live="polite">Start the camera to begin.</p>
+            <button type="button" class="btn sm" id="rx-show" hidden><svg class="i" aria-hidden="true"><use href="#i-check" /></svg>Show the result</button>
+
+            <div id="rx-other" class="notice info" hidden>
+              <span>A different transfer is showing on the other screen.</span>
+              <button type="button" class="btn sm" id="rx-switch">Switch to it</button>
+            </div>
+
+            <div id="rx-plain" class="notice info plain-found" hidden>
+              <strong>Found an ordinary QR code</strong>
+              <span id="rx-plain-text" class="mono"></span>
+              <button type="button" class="btn sm" id="rx-plain-copy"><svg class="i" aria-hidden="true"><use href="#i-copy" /></svg>Copy</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============================== HOW IT WORKS ============================== -->
+      <section class="section" id="how" aria-labelledby="how-title">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">How it works</p>
+          <h2 class="title" id="how-title">Three steps. Zero setup.</h2>
+          <p class="lead">Open QR Beam on both devices. There's nothing to install or pair, and no account.</p>
+        </div>
+        <div class="grid-auto">
+          <article class="glass feature" data-tilt="4" data-reveal="0">
+            <div class="feature-icon"><svg class="i" aria-hidden="true"><use href="#i-laptop" /></svg></div>
+            <h3><span class="step-num">1</span>Choose Send</h3>
+            <p>Paste text or pick a file on the device that has it, then press Start beaming.</p>
+          </article>
+          <article class="glass feature" data-tilt="4" data-reveal="1">
+            <div class="feature-icon"><svg class="i" aria-hidden="true"><use href="#i-phone" /></svg></div>
+            <h3><span class="step-num">2</span>Choose Receive</h3>
+            <p>On the other device, start the camera and point it at the beaming screen.</p>
+          </article>
+          <article class="glass feature" data-tilt="4" data-reveal="2">
+            <div class="feature-icon"><svg class="i" aria-hidden="true"><use href="#i-check" /></svg></div>
+            <h3><span class="step-num">3</span>Done, and checked</h3>
+            <p>Codes arrive in any order. When the set is complete it's verified with a checksum, then it's yours.</p>
+          </article>
+        </div>
+
+        <div class="grid-auto facts">
+          <article class="glass feature" data-reveal="0">
+            <div class="feature-icon"><svg class="i" aria-hidden="true"><use href="#i-offline" /></svg></div>
+            <h3>Works offline</h3>
+            <p>After the first visit QR Beam opens without internet. Add it to your home screen like an app.</p>
+          </article>
+          <article class="glass feature" data-reveal="1">
+            <div class="feature-icon"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg></div>
+            <h3>Nothing is uploaded</h3>
+            <p>No server, no Bluetooth, no cloud. The data only travels as light from one screen to the other camera.</p>
+          </article>
+          <article class="glass feature" data-reveal="2">
+            <div class="feature-icon"><svg class="i" aria-hidden="true"><use href="#i-bolt" /></svg></div>
+            <h3>Honest about speed</h3>
+            <p>Best for texts, links, keys and small files. Expect roughly 1–5 KB per second, depending on the camera.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================== TOUR ============================== -->
+      <section class="section" id="tour" aria-labelledby="tour-title">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Watch</p>
+          <h2 class="title" id="tour-title">The 38-second tour</h2>
+        </div>
+        <div class="glass video-card" data-reveal>
+          <video controls playsinline preload="none" poster="media/explainer-poster.jpg">
+            <source src="media/explainer.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </section>
+
+      <!-- ============================== FAQ ============================== -->
+      <section class="section" id="faq" aria-labelledby="faq-title">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Questions</p>
+          <h2 class="title" id="faq-title">Good to know</h2>
+        </div>
+        <div class="faq">
+          <details class="glass">
+            <summary>Is anything sent over the internet?</summary>
+            <p>No. The page is static files. Once it's open, the data goes from one screen to the other camera as light. QR Beam makes no network requests, has no analytics, and nothing is stored anywhere else.</p>
+          </details>
+          <details class="glass">
+            <summary>How fast is it?</summary>
+            <p>It depends mostly on the receiving camera. As a rough guide, 1–5 KB per second: a link or note arrives instantly, a 100 KB file takes around half a minute to a minute. If scanning struggles, choose a smaller code size or a lower speed.</p>
+          </details>
+          <details class="glass">
+            <summary>What can I send?</summary>
+            <p>Any text, or one file up to 5 MB. Small files are quickest: documents, keys, configuration files, a compressed photo. Text and other compressible data are compressed automatically.</p>
+          </details>
+          <details class="glass">
+            <summary>Phone to computer?</summary>
+            <p>Works the same way the other way round. The computer needs a webcam: choose Send on the phone and Receive on the computer, then hold the phone screen up to the webcam.</p>
+          </details>
+          <details class="glass">
+            <summary>How do I know the file arrived intact?</summary>
+            <p>Every transfer carries a CRC-32 checksum. QR Beam only shows the result after the size and checksum match, so what you receive is exactly what was sent.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer wrap glass">
+      <div>
+        <p>QR Beam is free and open source. <a href="https://github.com/hanish-tolana/qrbeam">View the source code</a>.</p>
+        <p class="subtle small">QR Code is a registered trademark of DENSO WAVE INCORPORATED.</p>
+      </div>
+      <div class="get-app">
+        <span class="small">Get the desktop app</span>
+        <a class="btn sm" href="https://github.com/hanish-tolana/qrbeam/releases/latest/download/QRBeam-Windows-Setup.exe">Windows</a>
+        <a class="btn sm" href="https://github.com/hanish-tolana/qrbeam/releases/latest/download/QRBeam-Mac.dmg">Mac</a>
+      </div>
+    </footer>
+
+    <!-- Result sheet -->
+    <dialog class="sheet done-sheet" id="rx-done" aria-labelledby="rx-done-title">
+      <div class="sheet-body done-body">
+        <div class="done-badge" id="done-badge" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><circle class="done-ring" cx="32" cy="32" r="28" /><path class="done-check" d="M19 33l9 9 17-19" /></svg>
+        </div>
+        <h2 id="rx-done-title" class="title done-title" tabindex="-1">Received</h2>
+        <p id="rx-done-meta" class="muted small done-meta"></p>
+        <p id="rx-done-error" class="notice danger" role="alert" hidden></p>
+
+        <div id="rx-text-result" class="field" hidden>
+          <label for="rx-text" class="label">Received text</label>
+          <textarea id="rx-text" rows="6" readonly></textarea>
+        </div>
+
+        <div id="rx-file-result" class="file-chip big" hidden>
+          <span class="file-chip-icon" aria-hidden="true"><svg class="i"><use href="#i-file" /></svg></span>
+          <span class="file-chip-text"><strong id="rx-file-name"></strong><span id="rx-file-size" class="muted small"></span></span>
+        </div>
+      </div>
+      <div class="sheet-foot done-foot">
+        <button type="button" class="btn" id="rx-close">Close</button>
+        <button type="button" class="btn" id="rx-again"><svg class="i" aria-hidden="true"><use href="#i-camera" /></svg>Receive another</button>
+        <span class="foot-spacer" aria-hidden="true"></span>
+        <button type="button" class="btn" id="rx-share" hidden><svg class="i" aria-hidden="true"><use href="#i-share" /></svg>Share</button>
+        <button type="button" class="btn primary" id="rx-copy" hidden><svg class="i" aria-hidden="true"><use href="#i-copy" /></svg>Copy text</button>
+        <button type="button" class="btn primary" id="rx-download" hidden><svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Download</button>
+      </div>
+    </dialog>
+  </body>
+</html>
