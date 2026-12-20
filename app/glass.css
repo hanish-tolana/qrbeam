@@ -67,7 +67,7 @@
   /* Status colours as text (chips, labels). Same as above in dark mode; darker in light mode for 4.5:1. */
   --ok-text: var(--ok);
   --warn-text: var(--warn);
-  --danger-text: var(--danger);
+  --danger-text: #ff7a70; /* the bright red is under 4.5:1 on red-tinted glass */
   --grain-opacity: 0.07;
 }
 
@@ -103,7 +103,7 @@
     --info: #0a7aff;
     --ok-text: #156f33;
     --warn-text: #9c4c00;
-    --danger-text: #c42b22;
+    --danger-text: #b0241c;
     --grain-opacity: 0.045;
   }
 }
@@ -855,7 +855,8 @@ select {
 
 /* Segmented control:
    <div class="segmented" role="tablist"><button role="tab" aria-selected="true">A</button><button role="tab">B</button></div>
-   fx.js adds the sliding thumb. */
+   For a choice of option rather than a view, use role="radiogroup" with role="radio" buttons: fx.js keeps
+   aria-checked in step. fx.js adds the sliding thumb. */
 .segmented {
   position: relative;
   display: inline-grid;
@@ -1354,5 +1355,80 @@ dialog.sheet::backdrop {
 
   [data-tilt] {
     transform: none;
+  }
+}
+
+/* Windows high-contrast (forced colours): backgrounds and shadows are dropped, so state that is shown only by
+   fill (the selected segment, a switch's knob and track, a button's edge) needs system colours instead. */
+@media (forced-colors: active) {
+  .btn {
+    border: 1px solid ButtonText;
+  }
+
+  .btn:disabled {
+    border-color: GrayText;
+  }
+
+  .segmented {
+    border: 1px solid CanvasText;
+  }
+
+  .segmented-thumb {
+    display: none;
+  }
+
+  .segmented > button[aria-selected="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .switch-ui {
+    border: 1px solid CanvasText;
+  }
+
+  .switch-ui::after {
+    forced-color-adjust: none;
+    top: 1px;
+    left: 1px;
+    background: CanvasText;
+  }
+
+  .switch input:checked + .switch-ui.switch-ui { /* doubled class: outranks an app's own "on" colour */
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .switch input:checked + .switch-ui::after {
+    background: HighlightText;
+  }
+
+  /* No blur or lens: they only smear the contrast colours. Anything that floats over the page gets a solid
+     background, or the text scrolling under it shows through. */
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .liquid,
+  .navbar,
+  .navbar:not(.scrolled),
+  .navbar.scrolled.liquid,
+  .capsule,
+  dialog.sheet {
+    background: Canvas;
+  }
+
+  /* Panels and floating bars keep their edge (normally drawn with shadows, which are dropped). */
+  .glass,
+  .liquid:not(.btn, .segmented, .navbar),
+  .navbar.scrolled,
+  .capsule,
+  dialog.sheet {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
   }
 }

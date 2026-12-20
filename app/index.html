@@ -86,11 +86,11 @@
               <h2 class="headline">What do you want to send?</h2>
               <p class="muted small">It becomes a loop of QR codes on this screen. The other device reads them with its camera.</p>
             </div>
-            <div class="segmented kind" id="kind" role="tablist" aria-label="What to send">
-              <button type="button" role="tab" data-value="text" aria-selected="true" aria-controls="text-input">
+            <div class="segmented kind" id="kind" role="radiogroup" aria-label="What to send">
+              <button type="button" role="radio" data-value="text" aria-selected="true" aria-checked="true" aria-controls="text-input">
                 <svg class="i" aria-hidden="true"><use href="#i-text" /></svg>Text
               </button>
-              <button type="button" role="tab" data-value="file" aria-selected="false" aria-controls="file-input">
+              <button type="button" role="radio" data-value="file" aria-selected="false" aria-checked="false" aria-controls="file-input">
                 <svg class="i" aria-hidden="true"><use href="#i-file" /></svg>File
               </button>
             </div>
@@ -135,7 +135,7 @@
                 <span class="beam-sweep" aria-hidden="true"></span>
               </div>
               <div class="beam-hud liquid pill" role="toolbar" aria-label="Beam controls">
-                <button type="button" class="btn liquid" id="pause" aria-pressed="false">
+                <button type="button" class="btn liquid" id="pause">
                   <svg class="i" aria-hidden="true"><use href="#i-pause" /></svg><span>Pause</span>
                 </button>
                 <button type="button" class="btn liquid icon" id="fullscreen" aria-label="Full screen">
@@ -173,10 +173,10 @@
 
               <div class="control">
                 <span class="label" id="density-label">Code size</span>
-                <div class="segmented density" id="density" role="tablist" aria-labelledby="density-label">
-                  <button type="button" role="tab" data-value="small" aria-selected="false">Small</button>
-                  <button type="button" role="tab" data-value="medium" aria-selected="true">Medium</button>
-                  <button type="button" role="tab" data-value="large" aria-selected="false">Large</button>
+                <div class="segmented density" id="density" role="radiogroup" aria-labelledby="density-label">
+                  <button type="button" role="radio" data-value="small" aria-selected="false" aria-checked="false">Small</button>
+                  <button type="button" role="radio" data-value="medium" aria-selected="true" aria-checked="true">Medium</button>
+                  <button type="button" role="radio" data-value="large" aria-selected="false" aria-checked="false">Large</button>
                 </div>
                 <p class="subtle small" id="density-hint"></p>
               </div>
@@ -252,7 +252,7 @@
               <div><span class="label">Codes</span><strong id="rx-frames">–</strong></div>
               <div><span class="label">Time</span><strong id="rx-time" class="mono">0:00</strong></div>
             </div>
-            <p id="rx-status" class="rx-status muted small" aria-live="polite">Start the camera to begin.</p>
+            <p id="rx-status" class="rx-status muted small">Start the camera to begin.</p>
             <button type="button" class="btn sm" id="rx-show" hidden><svg class="i" aria-hidden="true"><use href="#i-check" /></svg>Show the result</button>
 
             <div id="rx-other" class="notice info" hidden>

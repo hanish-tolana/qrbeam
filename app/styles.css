@@ -353,6 +353,12 @@
   padding: 14px;
 }
 
+/* A received name is shown in full: an ellipsis could hide its real type ("report.pdf…" that is really "….pdf.exe"). */
+.file-chip.big .file-chip-text strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .compose-foot {
   display: flex;
   flex-wrap: wrap;

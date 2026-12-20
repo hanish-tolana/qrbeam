@@ -122,7 +122,7 @@ The installers on the Releases page are built automatically by GitHub Actions on
 npm test
 ```
 
-The 33 tests need no dependencies. They cover the frame format, chunking and reassembly (shuffled, duplicated and missing codes), session switching, metadata limits, file-name cleaning and the integrity check. They also run a full end-to-end round trip without a camera for every code size: data → QR code → pixels → jsQR → data, byte for byte, and check the lock-on geometry against the corners jsQR reports.
+The 34 tests need no dependencies. They cover the frame format, chunking and reassembly (shuffled, duplicated and missing codes), session switching, metadata limits, file-name cleaning and the integrity check. They also run a full end-to-end round trip without a camera for every code size: data → QR code → pixels → jsQR → data, byte for byte, and check the lock-on geometry against the corners jsQR reports.
 
 ## Explainer video
 

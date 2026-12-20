@@ -96,7 +96,8 @@ function sliceUnits(s, n) {
   return s.slice(0, end);
 }
 
-const RESERVED_WIN = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+// Windows device names, including COM0/LPT0, the superscript forms (COM¹) and the console names.
+const RESERVED_WIN = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/i;
 
 /** Makes a received file name safe to save on any OS. */
 export function sanitizeFileName(name) {

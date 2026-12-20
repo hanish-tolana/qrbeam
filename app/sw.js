@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app so it opens without internet after the first visit.
 // Bump CACHE when releasing a new version. The explainer video (media/) is never cached.
-const CACHE = 'qrbeam-v5';
+const CACHE = 'qrbeam-v7';
 const ASSETS = [
   './',
   'index.html',
@@ -28,7 +28,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(ASSETS))
+      // 'reload' skips the HTTP cache, so a new version never stores old copies of the files (GitHub Pages caches them for 10 min).
+      .then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting()),
   );
 });

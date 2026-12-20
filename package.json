@@ -1,7 +1,7 @@
 {
   "name": "qrbeam",
   "productName": "QR Beam",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Send text and files between your phone and computer using animated QR codes. Works offline, nothing is uploaded.",
   "type": "module",
   "main": "desktop/main.cjs",

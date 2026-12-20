@@ -314,6 +314,15 @@ test('file names: bidi controls are removed and shortening never splits an emoji
   }
 });
 
+test('file names: every Windows device name is defused, ordinary look-alikes are kept', () => {
+  for (const name of ['COM0', 'lpt0.txt', 'COM¹.txt', 'lpt³', 'CONIN$', 'conout$.log', 'Aux.tar.gz']) {
+    assert.equal(sanitizeFileName(name), `_${name}`, name);
+  }
+  for (const name of ['COM10.txt', 'console.log', 'auxiliary.txt', 'CONIN.txt', 'nul2']) {
+    assert.equal(sanitizeFileName(name), name, name);
+  }
+});
+
 test('compressed data that unpacks to more than the stated size is rejected without unpacking it all', async () => {
   const big = new Uint8Array(6 * 1024 * 1024); // 6 MB of zeros deflates to a few KB
   const z = await deflateRaw(big);

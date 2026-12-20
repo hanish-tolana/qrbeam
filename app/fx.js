@@ -344,6 +344,7 @@ export function initSegmented(root, onChange) {
     for (const b of buttons()) {
       const on = b === btn;
       b.setAttribute('aria-selected', String(on));
+      if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', String(on)); // radios announce aria-checked
       b.tabIndex = on ? 0 : -1;
     }
     place();
@@ -354,17 +355,25 @@ export function initSegmented(root, onChange) {
     const b = e.target instanceof Element ? e.target.closest('button') : null;
     if (b && root.contains(b)) select(b);
   });
+  const STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
   root.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     const list = buttons();
     const i = list.findIndex((b) => b.getAttribute('aria-selected') === 'true');
-    const next = list[(i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length];
+    let next;
+    if (e.key in STEP) next = list[(i + STEP[e.key] + list.length) % list.length];
+    else if (e.key === 'Home') next = list[0];
+    else if (e.key === 'End') next = list[list.length - 1];
+    else return;
     next.focus();
     select(next);
     e.preventDefault();
   });
   new ResizeObserver(() => place(false)).observe(root);
-  buttons().forEach((b) => (b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1));
+  for (const b of buttons()) {
+    const on = b.getAttribute('aria-selected') === 'true';
+    b.tabIndex = on ? 0 : -1;
+    if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', String(on));
+  }
   requestAnimationFrame(() => place(false));
   root._seg = { select: (value) => select(buttons().find((b) => (b.dataset.value ?? b.textContent.trim()) === value) || buttons()[0], false), listeners, place };
   return root._seg;
@@ -381,6 +390,26 @@ const ICONS = {
 
 let capsuleEl = null;
 let capsuleTimer = 0;
+let capsuleDelay = 0; // ms until the current message hides itself; 0 = stays until replaced
+let capsuleAction = null; // onClick of the current message's Undo-style button, while it is shown
+let capsuleReturnFocus = null; // where keyboard focus was before it moved into the capsule
+let capsuleExpire = null; // the shown action's onExpire: runs once if the message goes away unused
+
+function settleCapsule() {
+  const expire = capsuleExpire;
+  capsuleExpire = null;
+  expire?.();
+}
+
+function armCapsuleTimer() {
+  clearTimeout(capsuleTimer);
+  if (capsuleDelay) capsuleTimer = setTimeout(() => capsule.hide(), capsuleDelay);
+}
+
+// Ctrl+Z keeps its own meaning while typing; checkboxes, radios and buttons are not typing.
+const NOT_TYPING = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file']);
+const isTyping = (el) =>
+  !!el?.closest?.('textarea, select, [contenteditable]:not([contenteditable="false"])') || (el?.tagName === 'INPUT' && !NOT_TYPING.has(el.type));
 
 function capsuleNode() {
   if (capsuleEl) return capsuleEl;
@@ -389,7 +418,27 @@ function capsuleNode() {
   capsuleEl.setAttribute('role', 'status');
   capsuleEl.setAttribute('aria-live', 'polite');
   capsuleEl.innerHTML =
-    '<span class="capsule-lead"></span><span class="capsule-text"></span><span class="capsule-action"></span>';
+    '<span class="capsule-lead"></span><span class="capsule-text"></span><span class="capsule-action" inert></span>';
+  // A message with a button stays while the pointer or keyboard focus is on it, so it can't vanish mid-reach.
+  const hold = () => clearTimeout(capsuleTimer);
+  const release = () => {
+    if (capsuleEl.classList.contains('show') && !capsuleEl.matches(':hover') && !capsuleEl.contains(document.activeElement)) armCapsuleTimer();
+  };
+  capsuleEl.addEventListener('pointerenter', hold);
+  capsuleEl.addEventListener('focusin', (e) => {
+    hold();
+    if (e.relatedTarget && !capsuleEl.contains(e.relatedTarget)) capsuleReturnFocus = e.relatedTarget;
+  });
+  capsuleEl.addEventListener('pointerleave', release);
+  capsuleEl.addEventListener('focusout', () => setTimeout(release));
+  // Ctrl+Z (Cmd+Z on Mac) runs a shown "Undo", unless the user is typing, where it keeps its usual meaning.
+  document.addEventListener('keydown', (e) => {
+    if (!capsuleAction || e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+    // Not while typing, and not under an open dialog, where the undo would change things out of sight.
+    if (isTyping(e.target) || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    capsuleAction();
+  });
   document.body.append(capsuleEl);
   return capsuleEl;
 }
@@ -398,13 +447,16 @@ function capsuleNode() {
  * Floating status capsule at the top of the screen.
  *   capsule.show('Saved', { tone: 'ok' })                       // auto-hides
  *   capsule.show('Cleaning 3 photos', { progress: 0.4, sticky: true })
- *   capsule.show('Item deleted', { action: { label: 'Undo', onClick } })
+ *   capsule.show('Item deleted', { action: { label: 'Undo', onClick, onExpire } })
  *   capsule.hide()
+ * An "Undo" action also runs on Ctrl+Z / Cmd+Z. onExpire (optional) runs once if the message hides or is
+ * replaced without the action being used: the place to let go of what the undo would have restored.
  */
 export const capsule = {
   show(text, { tone = 'info', progress = null, sticky = false, duration = 2600, action = null } = {}) {
     const el = capsuleNode();
     clearTimeout(capsuleTimer);
+    settleCapsule(); // a replaced message's action can no longer be used
     el.className = `capsule ${tone}`;
     const lead = el.querySelector('.capsule-lead');
     if (progress !== null) {
@@ -417,22 +469,45 @@ export const capsule = {
     el.querySelector('.capsule-text').textContent = text;
     const act = el.querySelector('.capsule-action');
     act.replaceChildren();
+    act.inert = !action;
+    capsuleAction = null;
     if (action) {
+      const run = () => {
+        capsuleExpire = null; // used, so it doesn't expire
+        capsule.hide();
+        action.onClick();
+      };
+      capsuleExpire = action.onExpire || null;
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = action.label;
-      b.addEventListener('click', () => {
-        capsule.hide();
-        action.onClick();
-      });
+      if (/^undo$/i.test(action.label)) {
+        capsuleAction = run;
+        b.setAttribute('aria-keyshortcuts', 'Control+Z Meta+Z');
+        b.title = `${action.label} (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘Z' : 'Ctrl+Z'})`;
+      }
+      b.addEventListener('click', run);
       act.append(b);
     }
     requestAnimationFrame(() => el.classList.add('show'));
-    if (!sticky) capsuleTimer = setTimeout(() => capsule.hide(), action ? Math.max(duration, 5000) : duration);
+    capsuleDelay = sticky ? 0 : action ? Math.max(duration, 7000) : duration;
+    if (!el.matches(':hover') && !el.contains(document.activeElement)) armCapsuleTimer();
   },
   hide() {
     clearTimeout(capsuleTimer);
-    capsuleEl?.classList.remove('show');
+    capsuleAction = null;
+    if (!capsuleEl) return;
+    const act = capsuleEl.querySelector('.capsule-action');
+    // A hidden button must not stay reachable with Tab, or run an undo that has expired.
+    if (act.contains(document.activeElement)) {
+      // Give focus back to where it came from rather than dropping it on the page.
+      if (capsuleReturnFocus?.isConnected) capsuleReturnFocus.focus({ preventScroll: true });
+      else document.activeElement.blur();
+    }
+    capsuleReturnFocus = null;
+    act.inert = true;
+    capsuleEl.classList.remove('show');
+    settleCapsule();
   },
 };
 

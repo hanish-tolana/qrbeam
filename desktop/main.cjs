@@ -22,6 +22,11 @@ protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
+// Windows shows notifications only for an app ID that matches the Start-menu shortcut the installer made.
+if (process.platform === 'win32' && pkg.build?.appId) app.setAppUserModelId(pkg.build.appId);
+
+const fromApp = (url) => url === ORIGIN || (url || '').startsWith(ORIGIN + '/');
+
 // Only one copy runs; opening it again focuses the existing window.
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
@@ -66,6 +71,20 @@ function createWindow() {
     if (isSafeExternal(url)) shell.openExternal(url);
   });
 
+  // Windows and Linux have no app menu here, so give back the usual zoom keys (Ctrl+= / Ctrl+- / Ctrl+0).
+  if (process.platform !== 'darwin') {
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown' || !input.control || input.alt || input.meta) return;
+      const wc = win.webContents;
+      const level = wc.getZoomLevel();
+      if (input.key === '=' || input.key === '+') wc.setZoomLevel(Math.min(level + 0.5, 4));
+      else if (input.key === '-' || input.key === '_') wc.setZoomLevel(Math.max(level - 0.5, -3));
+      else if (input.key === '0') wc.setZoomLevel(0);
+      else return;
+      event.preventDefault();
+    });
+  }
+
   win.loadURL(`${ORIGIN}/index.html`);
   return win;
 }
@@ -91,10 +110,12 @@ app.whenReady().then(async () => {
     }
     const filePath = path.normalize(path.join(APP_DIR, rel));
     if (!filePath.startsWith(APP_DIR + path.sep)) return new Response('Not found', { status: 404 });
-    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+    let range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+    // A malformed range ("bytes=-", or an end before its start) is ignored and the whole file is sent.
+    if (range && (!(range[1] || range[2]) || (range[1] && range[2] && Number(range[2]) < Number(range[1])))) range = null;
     if (!range) return net.fetch(pathToFileURL(filePath).toString()).catch(() => new Response('Not found', { status: 404 }));
     // Byte ranges (206), so the video can seek.
-    const size = await fs.promises.stat(filePath).then((s) => s.size, () => -1);
+    const size = await fs.promises.stat(filePath).then((s) => (s.isFile() ? s.size : -1), () => -1);
     if (size < 0) return new Response('Not found', { status: 404 });
     const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
     const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
@@ -112,11 +133,10 @@ app.whenReady().then(async () => {
 
   // Grant only the browser permissions this app declares; deny everything else.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
-    const fromApp = (details.requestingUrl || '').startsWith(ORIGIN);
-    callback(fromApp && allowedPermissions.has(permission));
+    callback(fromApp(details.requestingUrl) && allowedPermissions.has(permission));
   });
   session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
-    return requestingOrigin.startsWith(ORIGIN) && allowedPermissions.has(permission);
+    return fromApp(requestingOrigin) && allowedPermissions.has(permission);
   });
 
   if (process.platform === 'darwin' && allowedPermissions.has('media')) {

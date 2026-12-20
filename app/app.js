@@ -12,6 +12,7 @@ import {
   finishTransfer,
   formatBytes,
   preparePayload,
+  sanitizeFileName,
   secondsPerLoop,
   utf8Encode,
 } from './protocol.js';
@@ -56,6 +57,12 @@ function plural(n, word) {
 
 function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** Moves focus to `el` when the focused control has just been hidden, so keyboard users don't lose their place. */
+function rescueFocus(el) {
+  const a = document.activeElement;
+  if (!a || a === document.body || !a.getClientRects().length || a.closest('.capsule')) el.focus({ preventScroll: true });
 }
 
 async function copyText(text) {
@@ -150,7 +157,7 @@ function setIcon(button, id) {
 // ------------------------------------------------------------------ mode: Send / Receive
 
 let mode = 'send';
-initSegmented($('mode'), (value) => setMode(value));
+const modeSeg = initSegmented($('mode'), (value) => setMode(value));
 
 function setMode(next) {
   if (next === mode) return;
@@ -248,7 +255,8 @@ function validateCompose() {
     }
   }
   warn.hidden = !message;
-  warn.textContent = message;
+  // A status region: rewrite it only when the message changes, so screen readers don't hear it on every keystroke.
+  if (warn.textContent !== message) warn.textContent = message;
   warn.className = `notice ${level}`;
   $('start-send').disabled = !ok;
 }
@@ -354,9 +362,11 @@ function pulse() {
 function tick() {
   send.timer = 0;
   if (send.paused || !send.transfer) return;
+  const started = performance.now();
   drawCurrent();
   send.pos = (send.pos + 1) % send.transfer.schedule.length;
-  send.timer = setTimeout(tick, 1000 / send.fps);
+  // Making a code takes a few milliseconds: leave that out of the wait, so the speed shown is the speed you get.
+  send.timer = setTimeout(tick, Math.max(0, 1000 / send.fps - (performance.now() - started)));
 }
 
 function updateBeamSummary() {
@@ -394,7 +404,6 @@ function setPaused(paused) {
   const btn = $('pause');
   btn.querySelector('span').textContent = paused ? 'Resume' : 'Pause';
   setIcon(btn, paused ? 'i-play' : 'i-pause');
-  btn.setAttribute('aria-pressed', String(paused));
   beamEl.classList.toggle('paused', paused);
   $('beam-state').textContent = paused ? 'Paused' : 'Beaming';
   $('beam-dot').classList.toggle('live', !paused);
@@ -424,6 +433,8 @@ function showBeam() {
     drawCurrent();
   });
   setPaused(false);
+  // Start beaming (or Undo) was just hidden: keyboard users carry on from the beam controls.
+  (vt?.updateCallbackDone ?? Promise.resolve()).then(() => rescueFocus($('pause')));
   (vt?.finished ?? Promise.resolve()).then(() => stage.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
 }
 
@@ -477,6 +488,11 @@ function stopBeam() {
     action: {
       label: 'Undo',
       onClick: () => {
+        // The capsule stays up after switching to Receive: bring the beam back where it can be seen.
+        if (mode !== 'send') {
+          modeSeg.select('send');
+          setMode('send');
+        }
         // Same session as before, so a receiver that is part-way through simply carries on.
         send.payload = saved.payload;
         send.plainBytes = saved.plainBytes;
@@ -764,6 +780,10 @@ const rx = {
   resultUrl: '',
   item: null,
   finishing: false,
+  /** '' while receiving, then 'checking', 'ok' or 'failed' once every code is in. */
+  outcome: '',
+  /** What screen readers have been told about the current transfer (see announceProgress). */
+  said: { session: null, meta: false, step: 0, waiting: false },
   elapsed: 0,
 };
 
@@ -949,6 +969,17 @@ async function attachStream(stream, deviceId = '') {
   const gen = ++rx.gen;
   rx.stream = stream;
   const track = stream.getVideoTracks()[0];
+  // An unplugged camera, or one another app takes over, ends its track: say so instead of freezing on the last picture.
+  track?.addEventListener(
+    'ended',
+    () => {
+      if (gen !== rx.gen) return;
+      stopCamera();
+      rescueFocus($('start-camera'));
+      capsule.show('The camera stopped. Press Start camera to carry on.', { tone: 'warn', duration: 5000 });
+    },
+    { once: true },
+  );
   const settings = track?.getSettings ? track.getSettings() : {};
   rx.deviceId = settings.deviceId || deviceId;
   // Front cameras show a mirror image, like a mirror; back cameras and test streams don't.
@@ -963,6 +994,8 @@ async function attachStream(stream, deviceId = '') {
   $('rx-idle').hidden = true;
   $('rx-error').hidden = true;
   setLive(true);
+  rescueFocus($('stop-camera'));
+  announce('Camera on. Point it at the beaming screen.');
   if (!rx.decoder) rx.decoder = createDecoder();
   rx.scanning = true;
   wake.request();
@@ -1042,6 +1075,7 @@ function handleCode(code) {
 
   const result = rx.receiver.accept(frame);
   if (result.type === 'other-session') {
+    if ($('rx-other').hidden) announce('A different transfer is showing on the other screen. Use Switch to it to follow it.');
     $('rx-other').hidden = false;
   } else if (result.type === 'switched') {
     $('rx-other').hidden = true;
@@ -1058,6 +1092,7 @@ $('rx-switch').addEventListener('click', () => {
   rx.receiver.switchToPending();
   ring.arrivals.clear();
   $('rx-other').hidden = true;
+  rescueFocus(rx.scanning ? $('stop-camera') : $('start-camera'));
   renderProgress();
   if (rx.receiver.complete) finish();
 });
@@ -1087,17 +1122,56 @@ function renderProgress() {
     $('rx-bar').setAttribute('aria-valuenow', String(pct));
     $('rx-frames').textContent = r.total ? `${r.received} / ${r.total}` : '–';
     const status = $('rx-status');
-    if (!r.total) status.textContent = rx.scanning ? 'Looking for QR Beam codes… Point the camera at the other screen.' : 'Start the camera to begin.';
-    else if (r.complete) status.textContent = 'Received and checked.';
-    else if (!r.meta && r.received === r.total) status.textContent = 'Almost done: waiting for the info code.';
+    let text;
+    if (!r.total) text = rx.scanning ? 'Looking for QR Beam codes… Point the camera at the other screen.' : 'Start the camera to begin.';
+    else if (r.complete) text = rx.outcome === 'ok' ? 'Received and checked.' : rx.outcome === 'failed' ? 'The transfer failed the check. Nothing was saved.' : 'Checking the received data…';
+    else if (!r.meta && r.received === r.total) text = 'Almost done: waiting for the info code.';
     else if (r.meta)
-      status.textContent =
-        r.meta.kind === 'file' ? `Receiving “${r.meta.name}” (${formatBytes(r.meta.size)}). Keep the camera steady.` : `Receiving text (${formatBytes(r.meta.size)}). Keep the camera steady.`;
-    else status.textContent = 'Receiving… Keep the camera steady.';
+      // The cleaned name: the raw one may hold bidi controls that scramble the line ("a\u202Efdp.exe" shows as "aexe.pdf").
+      text = r.meta.kind === 'file' ? `Receiving “${sanitizeFileName(r.meta.name)}” (${formatBytes(r.meta.size)}). Keep the camera steady.` : `Receiving text (${formatBytes(r.meta.size)}). Keep the camera steady.`;
+    else text = 'Receiving… Keep the camera steady.';
+    if (status.textContent !== text) status.textContent = text;
+    announceProgress(r);
     updateVfStatus();
     drawRing();
     updateStats();
   });
+}
+
+// Screen readers hear how a transfer is going at a few steps, never once per code: when codes start to
+// arrive, what is coming, every 25 % and when only the info code is missing. Success and failure are told
+// by the status capsule and the result sheet.
+const announcer = document.createElement('p');
+announcer.className = 'visually-hidden';
+announcer.setAttribute('aria-live', 'polite');
+document.querySelector('.rx-side').append(announcer);
+
+function announce(text) {
+  if (announcer.textContent !== text) announcer.textContent = text;
+}
+
+function announceProgress(r) {
+  if (!r.total || r.complete) return;
+  const said = rx.said;
+  const parts = [];
+  if (said.session !== r.session) {
+    if (!said.session) parts.push('Receiving started.');
+    Object.assign(said, { session: r.session, meta: false, step: 0, waiting: false });
+  }
+  if (r.meta && !said.meta) {
+    said.meta = true;
+    parts.push(r.meta.kind === 'file' ? `File “${sanitizeFileName(r.meta.name)}”, ${formatBytes(r.meta.size)}.` : `Text, ${formatBytes(r.meta.size)}.`);
+  }
+  const step = Math.floor((r.received / r.total) * 4);
+  if (r.received < r.total && step > said.step) {
+    said.step = step;
+    parts.push(`${step * 25}% received.`);
+  }
+  if (!r.meta && r.received === r.total && !said.waiting) {
+    said.waiting = true;
+    parts.push('All codes received. Waiting for the info code.');
+  }
+  if (parts.length) announce(parts.join(' '));
 }
 
 function updateStats() {
@@ -1115,6 +1189,7 @@ const sheet = $('rx-done');
 async function finish() {
   if (rx.finishing) return;
   rx.finishing = true;
+  rx.outcome = 'checking';
   rx.gen++;
   rx.scanning = false;
   rx.elapsed = rx.receiver.startedAt ? Date.now() - rx.receiver.startedAt : 0;
@@ -1123,6 +1198,7 @@ async function finish() {
   wake.release();
   setLive(false);
   $('rx-idle').hidden = false;
+  $('rx-other').hidden = true; // "Switch to it" would throw away the finished transfer
   brackets.relax();
   rx.hits = [];
   updateStats();
@@ -1153,9 +1229,11 @@ async function finish() {
       $('rx-download').hidden = false;
     }
     haptic(18);
+    rx.outcome = 'ok';
     capsule.show('Received and verified', { tone: 'ok' });
   } catch (err) {
     rx.item = null;
+    rx.outcome = 'failed';
     $('done-badge').classList.add('failed');
     $('rx-done-title').textContent = 'Transfer failed';
     $('rx-done-meta').textContent = 'Nothing was saved.';
@@ -1164,6 +1242,7 @@ async function finish() {
   } finally {
     rx.finishing = false;
   }
+  renderProgress();
   $('rx-show').hidden = false;
   openSheet();
 }
@@ -1185,6 +1264,8 @@ $('rx-show').addEventListener('click', openSheet);
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet(); // click on the dimmed backdrop
 });
+// The control focused before the sheet opened (the camera's Stop) is gone by now: land on the next useful one.
+sheet.addEventListener('close', () => rescueFocus($('rx-show').hidden ? $('start-camera') : $('rx-show')));
 
 $('rx-copy').addEventListener('click', () => copyText($('rx-text').value));
 
@@ -1213,6 +1294,8 @@ function resetReceive() {
   rx.hits = [];
   rx.lastPlain = '';
   rx.item = null;
+  rx.outcome = '';
+  rx.said = { session: null, meta: false, step: 0, waiting: false };
   rx.elapsed = 0;
   if (rx.resultUrl) URL.revokeObjectURL(rx.resultUrl);
   rx.resultUrl = '';
