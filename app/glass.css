@@ -49,8 +49,8 @@
   --bg: #06070b;
   --bg-2: #0c0e14;
   --text: rgb(255 255 255 / 94%);
-  --text-2: rgb(235 235 245 / 64%);
-  --text-3: rgb(235 235 245 / 38%);
+  --text-2: rgb(235 235 245 / 70%);
+  --text-3: rgb(235 235 245 / 55%); /* ≥ 4.5:1 on the background and on glass, for small text */
   --glass: rgb(255 255 255 / 6%);
   --glass-strong: rgb(255 255 255 / 11%);
   --glass-solid: rgb(28 30 38 / 88%);
@@ -82,8 +82,8 @@
     --bg: #eef0f6;
     --bg-2: #ffffff;
     --text: rgb(0 0 0 / 88%);
-    --text-2: rgb(60 60 67 / 70%);
-    --text-3: rgb(60 60 67 / 45%);
+    --text-2: rgb(60 60 67 / 82%);
+    --text-3: rgb(60 60 67 / 74%); /* ≥ 4.5:1 for small text */
     --glass: rgb(255 255 255 / 52%);
     --glass-strong: rgb(255 255 255 / 74%);
     --glass-solid: rgb(255 255 255 / 92%);
