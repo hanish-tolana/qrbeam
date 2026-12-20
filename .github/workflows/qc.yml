@@ -33,8 +33,8 @@ jobs:
       - run: npm test
       - name: File, link and privacy checks
         run: npm run qc
-      - name: Security advisories (high or worse)
-        run: npm audit --audit-level=high
+      - name: Security advisories (any severity)
+        run: npm audit
 
   desktop:
     name: Desktop app opens (${{ matrix.os }})
@@ -54,10 +54,42 @@ jobs:
         run: node node_modules/electron/install.js
       - name: Open the app and look for errors
         run: npm run smoke
-      - name: Build the app (unpacked, same settings as a release)
-        run: npx electron-builder --dir --publish never
+      - name: Build the real installer (same command as a release)
+        run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Check the Windows installer and start the built app
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          ls -l dist/*.exe
+          exe=$(ls dist/win-unpacked/*.exe | head -n 1)
+          "$exe" &
+          pid=$!
+          sleep 15
+          kill -0 "$pid" || { echo "The built app closed by itself within 15 seconds"; exit 1; }
+          kill "$pid" || true
+          echo "The built Windows app starts and keeps running"
+      - name: Check the Mac installer and start the built app
+        if: runner.os == 'macOS'
+        run: |
+          ls -l dist/*.dmg
+          hdiutil verify dist/*.dmg
+          hdiutil attach dist/*.dmg -nobrowse -readonly -mountpoint /tmp/qc-dmg
+          app=$(ls -d /tmp/qc-dmg/*.app | head -n 1)
+          bin="$app/Contents/MacOS/$(defaults read "$app/Contents/Info" CFBundleExecutable)"
+          archs=$(lipo -archs "$bin")
+          echo "Architectures: $archs"
+          case "$archs" in *x86_64*arm64*|*arm64*x86_64*) ;; *) echo "The Mac app is not universal (Intel + Apple silicon)"; exit 1 ;; esac
+          test -f "$app/Contents/Resources/app.asar"
+          cp -R "$app" /tmp/qc-app.app
+          hdiutil detach /tmp/qc-dmg
+          "/tmp/qc-app.app/Contents/MacOS/$(basename "$bin")" &
+          pid=$!
+          sleep 15
+          kill -0 "$pid" || { echo "The built app closed by itself within 15 seconds"; exit 1; }
+          kill "$pid" || true
+          echo "The built Mac app is universal, starts and keeps running"
 
   live:
     name: Published site and downloads
