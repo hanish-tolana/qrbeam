@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app so it opens without internet after the first visit.
 // Bump CACHE when releasing a new version. The explainer video is never cached; its small poster image is.
-const CACHE = 'qrbeam-v8';
+const CACHE = 'qrbeam-v9';
 const ASSETS = [
   './',
   'index.html',
@@ -50,8 +50,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Video streams use Range requests (206 responses can't be cached); leave media to the network.
-  if (request.headers.has('range') || url.pathname.includes('/media/')) return;
+  // Video streams use Range requests (206 responses can't be cached); leave the video to the network.
+  // Its small poster image is kept offline like the rest of the app.
+  if (request.headers.has('range') || url.pathname.endsWith('.mp4')) return;
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(request, { ignoreSearch: true });

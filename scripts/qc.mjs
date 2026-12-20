@@ -15,7 +15,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIVE = process.argv.includes('--live');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const WEB = ['app', 'site'].find((d) => fs.existsSync(path.join(ROOT, d, 'index.html')));
+// Folders that hold a web page: app/ (the app itself) and, in some projects, site/ (its website).
+const WEBS = ['app', 'site'].filter((d) => fs.existsSync(path.join(ROOT, d, 'index.html')));
+// The folder GitHub Pages publishes: site/ when there is one, otherwise app/.
+const SITE = WEBS.includes('site') ? 'site' : WEBS[0];
 
 const errors = [];
 let checks = 0;
@@ -60,7 +63,6 @@ for (const f of files.filter((x) => /\.(json|webmanifest)$/.test(x))) {
 // Not local: other sites, data: URIs, and #fragments (also written %23 inside inline SVG).
 const isLocal = (ref) => ref && !/^([a-z][a-z0-9+.-]*:|\/\/|#|%23)/i.test(ref);
 const clean = (ref) => ref.split('#')[0].split('?')[0];
-const loaded = new Set(); // files the app loads, relative to the web folder
 
 function refsOf(rel) {
   const text = read(rel);
@@ -88,9 +90,11 @@ function refsOf(rel) {
   return refs.filter(isLocal).map(clean).filter(Boolean);
 }
 
-if (WEB) {
+for (const WEB of WEBS) {
+  const loaded = new Set(); // files this page loads, relative to its folder
   const seen = new Set();
-  const queue = [`${WEB}/index.html`];
+  // Every page in the folder is a starting point (some apps have a second window).
+  const queue = files.filter((x) => x.startsWith(`${WEB}/`) && x.endsWith('.html') && !x.slice(WEB.length + 1).includes('/'));
   while (queue.length) {
     const rel = queue.pop();
     if (seen.has(rel)) continue;
@@ -130,6 +134,11 @@ if (WEB) {
         if (f === 'sw.js' || /\.(mp4|webm|gif)$/.test(f)) continue; // large media is fetched on demand
         ok(cachedSet.has(f), `${swRel}: the app loads "${f}" but it is missing from the offline list, so it breaks without internet`);
       }
+    }
+    // A file on the offline list is useless if the worker refuses to answer requests for its folder.
+    if (list) for (const m of sw.matchAll(/pathname\.includes\(\s*['"]\/?([\w-]+)\/['"]\s*\)\)?\s*return/g)) {
+      const skipped = [...list[1].matchAll(/['"](?:\.\/)?([^'"]+)['"]/g)].map((x) => x[1]).filter((c) => c.startsWith(`${m[1]}/`));
+      ok(skipped.length === 0, `${swRel}: keeps "${skipped[0]}" offline but never serves the ${m[1]}/ folder from the offline copy`);
     }
     ok(/\b(?:CACHE|VERSION)\s*=\s*['"][a-z0-9-]+-v[\d.]+['"]/.test(sw), `${swRel}: needs a versioned cache name`);
   }
@@ -184,18 +193,25 @@ for (const f of files.filter((x) => TEXT.test(x) && x !== 'package-lock.json' &&
 if (LIVE) {
   const repoUrl = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url || '';
   const repo = /github\.com[/:]([^/]+)\/([^/.]+)/.exec(repoUrl);
+  // Three tries, a few seconds apart, so one network hiccup is not reported as a broken site.
   const get = async (url, opts) => {
-    try {
-      return await fetch(url, { ...opts, headers: { 'user-agent': 'qc-check', ...(opts?.headers || {}) } });
-    } catch (e) {
-      return { ok: false, status: e.message, text: async () => '', json: async () => ({}) };
+    let last = { ok: false, status: 'no answer', text: async () => '', json: async () => ({}) };
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (attempt) await new Promise((r) => setTimeout(r, 4000));
+      try {
+        last = await fetch(url, { ...opts, headers: { 'user-agent': 'qc-check', ...(opts?.headers || {}) } });
+        if (last.ok || (last.status >= 400 && last.status < 500 && last.status !== 429)) return last;
+      } catch (e) {
+        last = { ok: false, status: e.message, text: async () => '', json: async () => ({}) };
+      }
     }
+    return last;
   };
   if (pkg.homepage && /^https:/.test(pkg.homepage)) {
     const res = await get(pkg.homepage);
     ok(res.ok, `the site ${pkg.homepage} answered ${res.status}`);
-    if (res.ok && WEB) {
-      const title = /<title>([^<]*)<\/title>/.exec(read(`${WEB}/index.html`))?.[1];
+    if (res.ok && SITE) {
+      const title = /<title>([^<]*)<\/title>/.exec(read(`${SITE}/index.html`))?.[1];
       ok(!title || (await res.text()).includes(`<title>${title}</title>`), `the site ${pkg.homepage} does not show this app's page`);
     }
   }
@@ -215,7 +231,7 @@ if (LIVE) {
       }
       // Every download link in the README and the site must name a file the release really has.
       const linked = new Set();
-      for (const f of ['README.md', WEB && `${WEB}/index.html`].filter(Boolean)) {
+      for (const f of ['README.md', ...WEBS.map((w) => `${w}/index.html`)]) {
         for (const m of read(f).matchAll(/releases\/latest\/download\/([^"')\s<]+)/g)) linked.add(decodeURIComponent(m[1]));
       }
       for (const n of linked) ok(names.includes(n), `a download link points at "${n}", but release ${rel.tag_name} has no such file`);

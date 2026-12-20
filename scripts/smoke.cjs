@@ -3,7 +3,14 @@
 'use strict';
 
 const { app, systemPreferences } = require('electron');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+
+// Apps with a background service are started with --fake-service; keep its pretend data out of the project.
+if (process.argv.includes('--fake-service') && !process.env.PORTLOCK_FAKE_DIR) {
+  process.env.PORTLOCK_FAKE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-'));
+}
 
 const problems = [];
 let loaded = false;
@@ -38,15 +45,22 @@ process.on('uncaughtException', (e) => {
   finish();
 });
 
+let finished = false;
 function finish() {
+  if (finished) return;
+  finished = true;
   if (!loaded) problems.push('the window never finished loading');
-  if (problems.length) {
-    console.error(`Desktop smoke test failed:\n${problems.map((p) => `  x ${p}`).join('\n')}`);
-    app.exit(1);
-  } else {
-    console.log('Desktop smoke test passed: the app opened with no errors');
-    app.exit(0);
+  if (problems.length) console.error(`Desktop smoke test failed:\n${problems.map((p) => `  x ${p}`).join('\n')}`);
+  else console.log('Desktop smoke test passed: the app opened with no errors');
+  const code = problems.length ? 1 : 0;
+  // Let the app run its own shutdown first (it stops any helper process it started), then leave for certain.
+  try {
+    app.emit('before-quit', { preventDefault() {} });
+  } catch {
+    /* shutting down anyway */
   }
+  setTimeout(() => process.exit(code), 3000).unref();
+  app.exit(code);
 }
 
 setTimeout(finish, 45000); // never hang a CI job

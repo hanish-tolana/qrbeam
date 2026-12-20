@@ -82,6 +82,10 @@ jobs:
           echo "Architectures: $archs"
           case "$archs" in *x86_64*arm64*|*arm64*x86_64*) ;; *) echo "The Mac app is not universal (Intel + Apple silicon)"; exit 1 ;; esac
           test -f "$app/Contents/Resources/app.asar"
+          # Apple-silicon Macs refuse an app whose signature is missing or broken ("damaged, can't be opened").
+          # The app is signed ad hoc (no paid certificate); this checks the signature is valid for both chip types.
+          codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier|Format"
           cp -R "$app" /tmp/qc-app.app
           hdiutil detach /tmp/qc-dmg
           "/tmp/qc-app.app/Contents/MacOS/$(basename "$bin")" &

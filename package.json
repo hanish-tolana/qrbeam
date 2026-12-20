@@ -1,7 +1,7 @@
 {
   "name": "qrbeam",
   "productName": "QR Beam",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Send text and files between your phone and computer using animated QR codes. Works offline, nothing is uploaded.",
   "type": "module",
   "main": "desktop/main.cjs",
@@ -82,7 +82,8 @@
       "hardenedRuntime": false,
       "extendInfo": {
         "NSCameraUsageDescription": "QR Beam uses the camera to read QR codes shown on another screen."
-      }
+      },
+      "identity": "-"
     }
   },
   "overrides": {
