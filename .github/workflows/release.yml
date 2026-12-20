@@ -28,6 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run qc
       - name: Build installer
         run: npx electron-builder --publish never
         env:

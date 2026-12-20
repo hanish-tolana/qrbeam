@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app so it opens without internet after the first visit.
-// Bump CACHE when releasing a new version. The explainer video (media/) is never cached.
-const CACHE = 'qrbeam-v7';
+// Bump CACHE when releasing a new version. The explainer video is never cached; its small poster image is.
+const CACHE = 'qrbeam-v8';
 const ASSETS = [
   './',
   'index.html',
@@ -22,6 +22,7 @@ const ASSETS = [
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
   'icons/favicon-32.png',
+  'media/explainer-poster.jpg',
 ];
 
 self.addEventListener('install', (event) => {

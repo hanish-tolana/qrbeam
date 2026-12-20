@@ -1,0 +1,74 @@
+name: Quality check
+
+# Runs on every change, every Monday morning, and on demand.
+# It fails (and GitHub emails the owner) when a test breaks, a file the app needs is missing,
+# a build tool gets a serious security advisory, the desktop app no longer opens cleanly,
+# or the published site or downloads stop working.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Tests and file checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: File, link and privacy checks
+        run: npm run qc
+      - name: Security advisories (high or worse)
+        run: npm audit --audit-level=high
+
+  desktop:
+    name: Desktop app opens (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Make sure the Electron runtime is installed
+        run: node node_modules/electron/install.js
+      - name: Open the app and look for errors
+        run: npm run smoke
+      - name: Build the app (unpacked, same settings as a release)
+        run: npx electron-builder --dir --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+  live:
+    name: Published site and downloads
+    # Not on pull requests, and not on pushes: the site needs a few minutes to update after a push.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: node scripts/qc.mjs --live
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

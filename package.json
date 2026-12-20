@@ -22,7 +22,9 @@
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "start": "electron .",
-    "dist": "electron-builder --publish never"
+    "dist": "electron-builder --publish never",
+    "qc": "node scripts/qc.mjs",
+    "smoke": "electron scripts/smoke.cjs"
   },
   "desktop": {
     "width": 1100,
@@ -85,6 +87,7 @@
   },
   "overrides": {
     "tar": "^8.0.2",
-    "minimatch@>=9.0.0": "^11.0.8"
+    "minimatch@>=9.0.0": "^11.0.8",
+    "semver@~7.7.3": "^7.8.6"
   }
 }
