@@ -92,38 +92,6 @@ QR Beam has no server. The web page is static files hosted on GitHub Pages. The 
 
 If the sender switches to another transfer (for example by changing the code size), the receiver notices the new session id and switches over after a few seconds, or right away with the **Switch to it** button.
 
-## Run it locally
-
-The web app is plain HTML, CSS and JavaScript in the `app/` folder. There is no build step. `app/glass.css` with
-`app/fx.js` is the glass design system the interface is built on, and `app/geometry.js` maps the QR code's corners
-from the camera picture onto the viewfinder for the lock-on brackets.
-
-```sh
-python -m http.server 8080 -d app
-# or
-npx serve app
-```
-
-Then open http://localhost:8080. To test receiving on a phone you need https (or localhost), because browsers only give camera access to secure pages.
-
-## Build the desktop apps
-
-```sh
-npm install
-npm start          # run the desktop app
-npm run dist       # build an installer for your system into dist/
-```
-
-The installers on the Releases page are built automatically by GitHub Actions on Windows and macOS whenever a version tag such as `v1.0.0` is pushed.
-
-## Tests
-
-```sh
-npm test
-```
-
-The 34 tests need no dependencies. They cover the frame format, chunking and reassembly (shuffled, duplicated and missing codes), session switching, metadata limits, file-name cleaning and the integrity check. They also run a full end-to-end round trip without a camera for every code size: data → QR code → pixels → jsQR → data, byte for byte, and check the lock-on geometry against the corners jsQR reports.
-
 ## Credits
 
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT) creates the QR codes.
