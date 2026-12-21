@@ -2,7 +2,7 @@
   <img src="app/icons/icon-192.png" alt="QR Beam icon" width="96" height="96">
 </p>
 
-<h1 align="center">QR Beam</h1>
+<h1 align="center">QR Beam: offline file and text transfer between phone and PC with QR codes</h1>
 
 <p align="center">
   Send text and small files between your phone and your computer using animated QR codes.<br>
