@@ -124,11 +124,6 @@ npm test
 
 The 34 tests need no dependencies. They cover the frame format, chunking and reassembly (shuffled, duplicated and missing codes), session switching, metadata limits, file-name cleaning and the integrity check. They also run a full end-to-end round trip without a camera for every code size: data → QR code → pixels → jsQR → data, byte for byte, and check the lock-on geometry against the corners jsQR reports.
 
-## Explainer video
-
-The video at the top is made from a web page in `media/` that uses the app's own styles, with real QR Beam codes.
-See [media/README.md](media/README.md) to re-render it.
-
 ## Credits
 
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT) creates the QR codes.
