@@ -1,7 +1,7 @@
 {
-  "name": "QR Beam",
+  "name": "QR Beam – Offline QR File Transfer",
   "short_name": "QR Beam",
-  "description": "Send text and files between your phone and computer using animated QR codes. Works offline, nothing is uploaded.",
+  "description": "Transfer files and text between your phone and computer with animated QR codes. Works offline, nothing is uploaded.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app so it opens without internet after the first visit.
 // Bump CACHE when releasing a new version. The explainer video is never cached; its small poster image is.
-const CACHE = 'qrbeam-v9';
+const CACHE = 'qrbeam-v10';
 const ASSETS = [
   './',
   'index.html',
