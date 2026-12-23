@@ -1,36 +1,48 @@
-// Offline support: keeps a copy of the app so it opens without internet after the first visit.
-// Bump CACHE when releasing a new version. The explainer video is never cached; its small poster image is.
-const CACHE = 'qrbeam-v10';
-const ASSETS = [
+// Offline support: keeps a copy of the app so it opens without internet.
+// Written by scripts/offline.mjs from the files the pages load. Run it after changing the app.
+const VERSION = 'heliogram-v2.0.0-82e8f36b';
+const SHELL = [
   './',
-  'index.html',
-  'glass.css',
-  'styles.css',
-  'fx.js',
   'app.js',
-  'protocol.js',
-  'qr.js',
-  'geometry.js',
+  'codes.js',
   'decoder-worker.js',
-  'vendor/qrcode.mjs',
-  'vendor/jsQR.js',
-  'fonts/InterVariable-latin.woff2',
   'fonts/InterVariable-latin-ext.woff2',
-  'manifest.webmanifest',
+  'fonts/InterVariable-latin.woff2',
+  'fx.js',
+  'geometry.js',
+  'glass.css',
+  'guide.js',
+  'guides/send-files-without-internet.html',
+  'guides/wifi-qr-code.html',
+  'icons/apple-touch-icon.png',
+  'icons/favicon-32.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png',
-  'icons/favicon-32.png',
+  'index.html',
+  'maker.js',
+  'manifest.webmanifest',
   'media/explainer-poster.jpg',
+  'media/explainer.vtt',
+  'protocol.js',
+  'qr.js',
+  'styles.css',
+  'suite.css',
+  'suite.js',
+  'theme.js',
+  'vendor/jsQR.js',
+  'vendor/qrcode.mjs',
 ];
+// ---- end of the generated part
+
+const APP = VERSION.slice(0, VERSION.indexOf('-v') + 2);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
-      .open(CACHE)
-      // 'reload' skips the HTTP cache, so a new version never stores old copies of the files (GitHub Pages caches them for 10 min).
-      .then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
+      .open(VERSION)
+      // cache: 'reload' skips the HTTP cache, so a new version never stores files from the old one.
+      .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -39,37 +51,50 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // Only this app's old copies: the other apps live on the same address and share this storage.
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(APP) && k !== VERSION && !k.endsWith('inbox')).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
-// Serve from the cache right away and refresh the cached copy in the background.
+// Answers from the saved copy, all from one version, so old and new files never mix. A new version
+// arrives as a new sw.js, which the browser looks for each time the app opens.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Video streams use Range requests (206 responses can't be cached); leave the video to the network.
-  // Its small poster image is kept offline like the rest of the app.
-  if (request.headers.has('range') || url.pathname.endsWith('.mp4')) return;
+  // Files sent here from the phone's Share menu: put aside for the page, which picks them up when it opens.
+  if (request.method === 'POST' && url.pathname.endsWith('/share-target')) {
+    event.respondWith(
+      (async () => {
+        const inbox = await caches.open(`${APP}inbox`);
+        try {
+          const form = await request.formData();
+          let n = 0;
+          for (const file of form.getAll('files')) {
+            if (typeof file === 'string') continue;
+            await inbox.put(`shared/${Date.now()}-${n}`, new Response(file, { headers: { 'content-type': file.type || 'application/octet-stream', 'x-name': encodeURIComponent(file.name) } }));
+            n += 1;
+          }
+        } catch {
+          /* nothing usable arrived: just open the app */
+        }
+        return Response.redirect('./?shared', 303);
+      })(),
+    );
+    return;
+  }
+  // The video is large and streamed in ranges, so it always comes from the network.
+  if (request.method !== 'GET' || request.headers.has('range') || url.pathname.endsWith('.mp4')) return;
   event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(request, { ignoreSearch: true });
-      const network = fetch(request)
-        .then((response) => {
-          if (response.status === 200) cache.put(request, response.clone()).catch(() => {});
-          return response;
-        })
-        .catch(() => null);
-      if (cached) {
-        event.waitUntil(network);
-        return cached;
+    caches.open(VERSION).then(async (cache) => {
+      const saved = await cache.match(request, { ignoreSearch: true });
+      if (saved) return saved;
+      try {
+        return await fetch(request);
+      } catch {
+        return (request.mode === 'navigate' && (await cache.match('index.html'))) || Response.error();
       }
-      const fresh = await network;
-      if (fresh) return fresh;
-      if (request.mode === 'navigate') return (await cache.match('index.html')) || Response.error();
-      return Response.error();
     }),
   );
 });

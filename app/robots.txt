@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hanish-tolana.github.io/qr-file-transfer/sitemap.xml

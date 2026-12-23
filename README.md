@@ -1,34 +1,35 @@
 <p align="center">
-  <img src="app/icons/icon-192.png" alt="QR Beam icon" width="96" height="96">
+  <img src="app/icons/icon-192.png" alt="Heliogram icon" width="96" height="96">
 </p>
 
-<h1 align="center">QR Beam: offline file and text transfer between phone and PC with QR codes</h1>
+<h1 align="center">Heliogram: offline QR file transfer between phone and PC, and QR code generator</h1>
 
 <p align="center">
   Send text and small files between your phone and your computer using animated QR codes.<br>
-  No internet, no cable, no Bluetooth, no account. Nothing is uploaded anywhere.
+  No internet, no cable, no Bluetooth, no account. Nothing is uploaded anywhere.<br>
+  Make ordinary QR codes for Wi-Fi, links and contacts too.
 </p>
 
 <p align="center">
 
-[![Watch the 38-second explainer](docs/preview.gif)](https://hanish-tolana.github.io/qrbeam/media/explainer.mp4)
+[![Watch the 40-second explainer](docs/preview.gif)](https://hanish-tolana.github.io/qr-file-transfer/media/explainer.mp4)
 
 </p>
 
 ## Use it now
 
-**https://hanish-tolana.github.io/qrbeam/**
+**https://hanish-tolana.github.io/qr-file-transfer/**
 
 Open it on both devices. It runs in any modern browser on Android, iPhone, Windows, Mac and Linux. After the first visit it also works offline, and you can add it to your home screen.
 
 ## Download
 
-Prefer a desktop app? Download it from the [latest release](https://github.com/hanish-tolana/qrbeam/releases/latest):
+Prefer a desktop app? Download it from the [latest release](https://github.com/hanish-tolana/qr-file-transfer/releases/latest):
 
 | System  | Download |
 | ------- | -------- |
-| Windows | [QRBeam-Windows-Setup.exe](https://github.com/hanish-tolana/qrbeam/releases/latest/download/QRBeam-Windows-Setup.exe) |
-| Mac (Apple silicon and Intel) | [QRBeam-Mac.dmg](https://github.com/hanish-tolana/qrbeam/releases/latest/download/QRBeam-Mac.dmg) |
+| Windows | [Heliogram-Windows-Setup.exe](https://github.com/hanish-tolana/qr-file-transfer/releases/latest/download/Heliogram-Windows-Setup.exe) |
+| Mac (Apple silicon and Intel) | [Heliogram-Mac.dmg](https://github.com/hanish-tolana/qr-file-transfer/releases/latest/download/Heliogram-Mac.dmg) |
 
 The apps are not code-signed yet, so your computer will warn you the first time:
 
@@ -45,7 +46,11 @@ The apps are not code-signed yet, so your computer will warn you the first time:
 
 - **Send text or a file**, up to 5 MB, from either side.
 - **Animated QR codes**: the data is split into many QR codes shown one after another in a loop. The receiver collects them in any order. Missed codes are simply picked up on the next loop.
-- **Any camera can read short text**: text up to 800 bytes is also shown as one ordinary QR code, so a phone without QR Beam can scan it with its normal camera app.
+- **Any camera can read short text**: text up to 800 bytes is also shown as one ordinary QR code, so a phone without Heliogram can scan it with its normal camera app.
+- **QR code generator**: links, Wi-Fi, contacts, text, email, phone, SMS and calendar events. Choose the colour, soft corners
+  and how much damage the code survives, then save it as PNG or SVG, copy it or print it. The codes hold the information
+  itself, so they never expire and nobody can track the scans.
+- **Read a QR code from a picture**, for example a screenshot.
 - **Automatic compression** for text and other compressible data.
 - **Checked delivery**: every transfer carries a CRC-32 checksum, so what you receive is exactly what was sent.
 - **Speed and code size controls**, pause, full screen, and Stop with Undo. A frame counter and a loop timer show exactly what is on screen.
@@ -54,13 +59,14 @@ The apps are not code-signed yet, so your computer will warn you the first time:
 - **Download or share** the received file (sharing uses your phone's share sheet where supported), or copy received text.
 - **Clear camera problems**: no camera, permission blocked or an insecure page each get their own screen with the steps to fix it.
 - **Feels like a native app**: Apple-style frosted and "liquid" glass, light and dark mode, keyboard accessible, works on small phone screens, and respects "reduce motion".
+- **Quick actions**: press Ctrl+K (⌘K on a Mac) to find any action by typing. Light, dark or automatic colours.
 - **Works offline** after the first visit.
 
 ## How to use
 
 **Computer → phone**
 
-1. Open QR Beam on both devices.
+1. Open Heliogram on both devices.
 2. On the computer: choose **Send**, paste text or pick a file, and press **Start beaming**.
 3. On the phone: choose **Receive**, press **Start camera**, and point it at the computer screen until it finishes.
 
@@ -79,7 +85,7 @@ QR codes are a slow way to move data, and the speed depends mostly on the receiv
 
 ## Privacy
 
-QR Beam has no server. The web page is static files hosted on GitHub Pages. The data you send is turned into QR codes on your screen and read by the other device's camera. It is never uploaded, logged or stored anywhere else. The camera picture is processed on the receiving device only and is never saved. The app makes no network requests of its own: no analytics, no trackers, no fonts or scripts from other sites.
+Heliogram has no server. The web page is static files hosted on GitHub Pages. The data you send is turned into QR codes on your screen and read by the other device's camera. It is never uploaded, logged or stored anywhere else. The camera picture is processed on the receiving device only and is never saved. The app makes no network requests of its own: no analytics, no trackers, no fonts or scripts from other sites.
 
 ## How it works
 
@@ -98,6 +104,21 @@ If the sender switches to another transfer (for example by changing the code siz
 - [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) reads them.
 
 Both are included unchanged in `app/vendor/` with their licenses. QR Code is a registered trademark of DENSO WAVE INCORPORATED.
+
+<!-- links -->
+## Guides
+
+- [Send files without internet](https://hanish-tolana.github.io/qr-file-transfer/guides/send-files-without-internet.html)
+- [Make a Wi-Fi QR code](https://hanish-tolana.github.io/qr-file-transfer/guides/wifi-qr-code.html)
+
+## More free apps
+
+- [Photonym](https://github.com/hanish-tolana/photo-metadata-remover): EXIF Remover & Image Resizer
+- [Cadentia](https://github.com/hanish-tolana/subscription-tracker): Subscription Tracker & Renewal Reminder
+- [Covenara](https://github.com/hanish-tolana/grc-compliance-tracker): GRC Compliance Tracker
+- [Drawgate](https://github.com/hanish-tolana/usb-port-blocker): USB Port Blocker & Data Leak Prevention
+- [Hushpoint](https://github.com/hanish-tolana/env-secret-scanner): .env Checker & Secret Scanner
+<!-- /links -->
 
 ## License
 

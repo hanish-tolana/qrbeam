@@ -1,6 +1,6 @@
 # Third-party notices
 
-QR Beam itself is MIT licensed (see `LICENSE`). It bundles these libraries, which keep their own licenses:
+Heliogram itself is MIT licensed (see `LICENSE`). It bundles these libraries, which keep their own licenses:
 
 | Library | Version | License | Where | License text |
 |---|---|---|---|---|

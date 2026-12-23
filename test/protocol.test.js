@@ -178,7 +178,7 @@ test('chunk + reassemble with shuffled and duplicated frames (file)', async () =
 });
 
 test('text is compressed when it helps and comes back identical', async () => {
-  const text = 'Hello from QR Beam! Ünïcödé ✓ 你好 👋\n'.repeat(200);
+  const text = 'Hello from Heliogram! Ünïcödé ✓ 你好 👋\n'.repeat(200);
   const original = utf8Encode(text);
   const p = await preparePayload(original);
   assert.equal(p.compressed, true);

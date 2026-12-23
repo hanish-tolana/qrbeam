@@ -61,5 +61,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" out/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "QR Beam ${GITHUB_REF_NAME#v} – Offline QR File Transfer" \
+            --title "Heliogram ${GITHUB_REF_NAME#v} – QR File Transfer & QR Code Generator" \
             --generate-notes

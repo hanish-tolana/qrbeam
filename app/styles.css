@@ -1,4 +1,4 @@
-/* QR Beam: app styles on top of glass.css (the shared glass design system). */
+/* Heliogram: app styles on top of glass.css (the shared glass design system). */
 
 :root {
   /* Warm sunrise palette. --accent is for text, links and focus on the page background;
@@ -1329,5 +1329,185 @@ dialog[open] .done-check {
 
   .panel {
     view-transition-name: none;
+  }
+}
+
+/* ------------------------------------------------------------------ QR codes tab */
+
+.mk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 36px);
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: var(--r-xl);
+}
+
+.mk-form {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+}
+
+.mk-form p {
+  margin: 4px 0 0;
+}
+
+.mk-kinds,
+.mk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mk-kinds .chip {
+  appearance: none;
+  border: 0;
+  min-height: 38px;
+  padding: 0 14px;
+  font: 600 0.9rem var(--font);
+  cursor: pointer;
+}
+
+.mk-kinds .chip[aria-checked="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.mk-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.mk-fields .full {
+  grid-column: 1 / -1;
+}
+
+.mk-fields .switch {
+  align-self: end;
+  min-height: 46px;
+}
+
+.mk-fields [aria-invalid] {
+  box-shadow: inset 0 0 0 1.5px var(--warn);
+}
+
+.mk-look {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.mk-ink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mk-ink input {
+  width: 46px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+
+.mk-out {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mk-out p {
+  margin: 0;
+  text-align: center;
+}
+
+.mk-actions {
+  justify-content: center;
+}
+
+.mk-frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: #fff;
+  color: #55565c;
+}
+
+.mk-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rx-picture:focus-within {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 3px;
+}
+
+#rx-plain-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .mk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 440px) {
+  .mk-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  html.print-code body > :not(main),
+  html.print-code main > :not(#panel-make),
+  html.print-code .mk-form,
+  html.print-code .mk-out > :not(.mk-frame) {
+    display: none !important;
+  }
+
+  html.print-code .mk,
+  html.print-code body {
+    display: block;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  html.print-code .mk-frame {
+    width: 8cm;
+    margin: 2cm auto;
+  }
+}
+
+@media (max-width: 440px) {
+  .segmented.mode {
+    width: 100%;
+  }
+
+  .segmented.mode > button {
+    flex: 1 1 auto;
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 0.94rem;
+    white-space: nowrap;
   }
 }

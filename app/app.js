@@ -1,4 +1,7 @@
-// QR Beam user interface. All logic that does not touch the page lives in protocol.js and qr.js.
+// Heliogram user interface. All logic that does not touch the page lives in protocol.js and qr.js.
+import { describeCode } from './codes.js';
+import { setupMaker } from './maker.js';
+import { initSuite, takeSharedFiles } from './suite.js';
 import { initFx, capsule, countUp, initSegmented, haptic, viewTransition, reducedMotion } from './fx.js';
 import {
   DENSITIES,
@@ -163,14 +166,16 @@ function setMode(next) {
   if (next === mode) return;
   mode = next;
   if (next === 'receive' && send.transfer && !send.paused) setPaused(true);
-  if (next === 'send') stopCamera();
+  if (next !== 'receive') stopCamera();
+  if (next === 'make' && send.transfer && !send.paused) setPaused(true);
   viewTransition(() => {
     $('panel-send').hidden = next !== 'send';
     $('panel-receive').hidden = next !== 'receive';
+    $('panel-make').hidden = next !== 'make';
     if (next === 'receive') {
       brackets.relax(true);
       drawRing();
-    } else if (send.transfer) {
+    } else if (next === 'send' && send.transfer) {
       drawCurrent();
     }
   });
@@ -244,12 +249,12 @@ function validateCompose() {
         message = 'This file is empty.';
         level = 'danger';
       } else if (f.size > MAX_FILE_BYTES) {
-        message = `This file is ${formatBytes(f.size)}. QR Beam can send files up to 5 MB.`;
+        message = `This file is ${formatBytes(f.size)}. Heliogram can send files up to 5 MB.`;
         level = 'danger';
       } else {
         ok = true;
         if (f.size > SOFT_LIMIT_BYTES) {
-          message = `Large file: one loop takes ${aboutDuration(estimateLoop(f.size))} at the current settings (less if it compresses well). QR Beam works best for files under 300 KB.`;
+          message = `Large file: one loop takes ${aboutDuration(estimateLoop(f.size))} at the current settings (less if it compresses well). Heliogram works best for files under 300 KB.`;
         }
       }
     }
@@ -267,6 +272,17 @@ function chooseFile(file) {
   send.file = file || null;
   validateCompose();
 }
+
+// A file sent here from another app's Share menu.
+takeSharedFiles('heliogram').then(([file, ...more]) => {
+  if (!file) return;
+  modeSeg.select('send');
+  setMode('send');
+  kindSeg.select('file');
+  setKind('file');
+  chooseFile(file);
+  capsule.show(more.length ? `${file.name} is ready. Files are sent one at a time.` : `${file.name} is ready to send`, { tone: 'ok' });
+}).catch(() => {});
 
 fileEl.addEventListener('change', () => chooseFile(fileEl.files[0]));
 $('file-clear').addEventListener('click', () => {
@@ -848,14 +864,14 @@ const ERRORS = {
   }),
   unsupported: () => ({
     title: "This browser can't use the camera",
-    text: 'QR Beam needs camera access to read the codes.',
+    text: 'Heliogram needs camera access to read the codes.',
     steps: ['Try a recent version of Chrome, Edge, Firefox or Safari.', 'On iPhone and iPad, open the page in Safari.'],
   }),
   NotAllowedError: () => ({
     title: 'Camera access is blocked',
-    text: 'QR Beam needs the camera to read the codes. The picture never leaves this device.',
+    text: 'Heliogram needs the camera to read the codes. The picture never leaves this device.',
     steps: document.documentElement.classList.contains('is-desktop')
-      ? ['Open your system settings, go to Privacy (Camera) and allow QR Beam.', 'Then press Try again.']
+      ? ['Open your system settings, go to Privacy (Camera) and allow Heliogram.', 'Then press Try again.']
       : ['Click the camera or lock icon in the address bar and choose Allow.', "On a phone, open the browser's site settings and allow Camera.", 'Then press Try again.'],
   }),
   NotFoundError: () => ({
@@ -1062,10 +1078,7 @@ function handleCode(code) {
   const frame = decodeFrame(code.bytes);
   if (!frame) {
     if (code.text && code.text !== rx.lastPlain) {
-      rx.lastPlain = code.text;
-      $('rx-plain-text').textContent = code.text;
-      $('rx-plain').hidden = false;
-      capsule.show('Found an ordinary QR code', { tone: 'info' });
+      showPlain(code.text);
     }
     return 'plain';
   }
@@ -1097,7 +1110,58 @@ $('rx-switch').addEventListener('click', () => {
   if (rx.receiver.complete) finish();
 });
 
-$('rx-plain-copy').addEventListener('click', () => copyText(rx.lastPlain));
+$('rx-plain-copy').addEventListener('click', () => {
+  const found = describeCode(rx.lastPlain);
+  copyText(found.kind === 'wifi' && found.password ? found.password : rx.lastPlain);
+});
+
+/** Shows what an ordinary code holds. A web link is shown in full before it can be opened. */
+function showPlain(text) {
+  rx.lastPlain = text;
+  const found = describeCode(text);
+  $('rx-plain-text').textContent = found.kind === 'wifi' ? `Wi-Fi network: ${found.ssid}${found.password ? `\nPassword: ${found.password}` : ''}` : text;
+  $('rx-plain-open').hidden = found.kind !== 'link';
+  if (found.kind === 'link') $('rx-plain-open').href = found.href;
+  else $('rx-plain-open').removeAttribute('href');
+  $('rx-plain').hidden = false;
+  capsule.show('Found an ordinary QR code', { tone: 'info' });
+}
+
+$('rx-picture').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) readPicture(file);
+});
+
+/** Looks for a QR code in a picture: at a few sizes, because very large photos read better when made smaller. */
+async function readPicture(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    capsule.show('That picture could not be opened', { tone: 'warn' });
+    return;
+  }
+  const jsQR = await loadJsQR();
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  let code = null;
+  const longest = Math.max(bitmap.width, bitmap.height);
+  for (const side of [1000, 500, 300, 2000].map((n) => Math.min(longest, n))) {
+    const k = side / longest;
+    c.width = Math.max(1, Math.round(bitmap.width * k));
+    c.height = Math.max(1, Math.round(bitmap.height * k));
+    ctx.fillStyle = '#fff'; // see-through pictures get a white background
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(bitmap, 0, 0, c.width, c.height);
+    code = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+    if (code) break;
+  }
+  bitmap.close();
+  if (!code) capsule.show('No QR code found in that picture', { tone: 'warn' });
+  else if (decodeFrame(Uint8Array.from(code.binaryData))) capsule.show('That is one part of an animated transfer. Use the camera to receive it.', { tone: 'warn', duration: 5000 });
+  else showPlain(new TextDecoder().decode(Uint8Array.from(code.binaryData)));
+}
 
 function updateVfStatus() {
   const r = rx.receiver;
@@ -1106,7 +1170,7 @@ function updateVfStatus() {
   else if (brackets.locked && r.total) text = `Locked on · ${r.received} of ${r.total}`;
   else if (brackets.locked) text = 'Locked on';
   else if (r.total) text = `Point back at the screen · ${r.received} of ${r.total}`;
-  else text = 'Looking for QR Beam codes';
+  else text = 'Looking for Heliogram codes';
   $('vf-status-text').textContent = text;
 }
 
@@ -1123,7 +1187,7 @@ function renderProgress() {
     $('rx-frames').textContent = r.total ? `${r.received} / ${r.total}` : '–';
     const status = $('rx-status');
     let text;
-    if (!r.total) text = rx.scanning ? 'Looking for QR Beam codes… Point the camera at the other screen.' : 'Start the camera to begin.';
+    if (!r.total) text = rx.scanning ? 'Looking for Heliogram codes… Point the camera at the other screen.' : 'Start the camera to begin.';
     else if (r.complete) text = rx.outcome === 'ok' ? 'Received and checked.' : rx.outcome === 'failed' ? 'The transfer failed the check. Nothing was saved.' : 'Checking the received data…';
     else if (!r.meta && r.received === r.total) text = 'Almost done: waiting for the info code.';
     else if (r.meta)
@@ -1332,9 +1396,36 @@ window.addEventListener('pagehide', () => {
 
 // ------------------------------------------------------------------ init
 
+setupMaker({ copyText });
 setKind('text');
 syncSpeed();
 $('density-hint').textContent = DENSITY_HINTS[send.density];
 setLive(false);
 brackets.relax(true);
 requestAnimationFrame(drawRing);
+
+const openMode = (value) => {
+  const btn = document.querySelector(`#mode [data-value="${value}"]`);
+  if (btn && mode !== value) btn.click();
+};
+const linked = () => {
+  const [value, kind] = location.hash.slice(1).split('/');
+  if (!['send', 'receive', 'make'].includes(value)) return;
+  openMode(value);
+  if (kind) document.querySelector(`#mk-kinds [data-kind="${CSS.escape(kind)}"]`)?.click();
+};
+linked();
+addEventListener('hashchange', linked);
+
+initSuite({
+  id: 'heliogram',
+  commands: () => [
+    { label: 'Send text', hint: 'As animated QR codes', words: 'beam share', run: () => { openMode('send'); document.querySelector('#kind [data-value="text"]').click(); textEl.focus(); } },
+    { label: 'Send a file', hint: 'Up to 5 MB, no internet', words: 'beam share', run: () => { openMode('send'); document.querySelector('#kind [data-value="file"]').click(); fileEl.click(); } },
+    { label: 'Receive with the camera', hint: 'Starts the camera', words: 'scan', run: () => { openMode('receive'); if (!rx.scanning) $('start-camera').click(); } },
+    { label: 'Read a QR code from a picture', hint: 'A screenshot or a photo', words: 'scan image decode', run: () => { openMode('receive'); $('rx-picture').click(); } },
+    ...[['wifi', 'Wi-Fi'], ['link', 'link'], ['contact', 'contact card'], ['event', 'calendar event']].map(([kind, name]) => ({
+      label: `Make a ${name} QR code`, hint: 'Save as PNG or SVG', words: 'create generator', run: () => { openMode('make'); document.querySelector(`#mk-kinds [data-kind="${kind}"]`).click(); },
+    })),
+  ],
+});

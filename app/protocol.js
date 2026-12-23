@@ -1,4 +1,4 @@
-// QR Beam transfer protocol. Pure logic: no DOM, runs in browsers, workers and Node.
+// Heliogram transfer protocol. Pure logic: no DOM, runs in browsers, workers and Node.
 //
 // Every QR code ("frame") carries raw bytes:
 //   offset 0  2 bytes  magic "QB"
@@ -138,7 +138,7 @@ export function encodeFrame(session, total, index, payload) {
 }
 
 /**
- * Parses frame bytes. Returns null for anything that is not a valid QR Beam frame
+ * Parses frame bytes. Returns null for anything that is not a valid Heliogram frame
  * (wrong magic, unknown version, truncated, inconsistent numbers).
  */
 export function decodeFrame(bytes) {

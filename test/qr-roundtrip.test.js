@@ -82,5 +82,5 @@ test('the ordinary "any camera" QR holds plain UTF-8 text', () => {
   const img = rasterize(matrix, 4);
   const code = jsQR(img.data, img.width, img.height);
   assert.equal(code.data, text);
-  assert.equal(decodeFrame(Uint8Array.from(code.binaryData)), null, 'not mistaken for a QR Beam frame');
+  assert.equal(decodeFrame(Uint8Array.from(code.binaryData)), null, 'not mistaken for a Heliogram frame');
 });

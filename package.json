@@ -1,16 +1,16 @@
 {
-  "name": "qrbeam",
-  "productName": "QR Beam",
-  "version": "1.0.4",
-  "description": "Send text and files between your phone and computer using animated QR codes. Works offline, nothing is uploaded.",
+  "name": "heliogram",
+  "productName": "Heliogram",
+  "version": "2.0.0",
+  "description": "Send text and files between your phone and computer using animated QR codes, and make QR codes for Wi-Fi, links and contacts. Works offline, nothing is uploaded.",
   "type": "module",
   "main": "desktop/main.cjs",
   "author": "hanish-tolana",
   "license": "MIT",
-  "homepage": "https://hanish-tolana.github.io/qrbeam/",
+  "homepage": "https://hanish-tolana.github.io/qr-file-transfer/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/hanish-tolana/qrbeam.git"
+    "url": "https://github.com/hanish-tolana/qr-file-transfer.git"
   },
   "keywords": [
     "qr-code",
@@ -19,11 +19,10 @@
     "phone-to-pc",
     "qr-code-scanner",
     "air-gap",
-    "qr code",
-    "file transfer",
     "offline",
-    "air gap",
-    "pwa"
+    "pwa",
+    "qr-code-generator",
+    "wifi-qr-code"
   ],
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
@@ -48,8 +47,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "io.github.hanish-tolana.qrbeam",
-    "productName": "QR Beam",
+    "appId": "io.github.hanish-tolana.heliogram",
+    "productName": "Heliogram",
     "files": [
       "app/**/*",
       "desktop/**/*",
@@ -68,7 +67,7 @@
           ]
         }
       ],
-      "artifactName": "QRBeam-Windows-Setup.${ext}"
+      "artifactName": "Heliogram-Windows-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -84,10 +83,10 @@
         }
       ],
       "category": "public.app-category.utilities",
-      "artifactName": "QRBeam-Mac.${ext}",
+      "artifactName": "Heliogram-Mac.${ext}",
       "hardenedRuntime": false,
       "extendInfo": {
-        "NSCameraUsageDescription": "QR Beam uses the camera to read QR codes shown on another screen."
+        "NSCameraUsageDescription": "Heliogram uses the camera to read QR codes shown on another screen."
       },
       "identity": "-"
     }
