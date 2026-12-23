@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app so it opens without internet.
 // Written by scripts/offline.mjs from the files the pages load. Run it after changing the app.
-const VERSION = 'heliogram-v2.0.0-82e8f36b';
+const VERSION = 'heliogram-v2.0.0-d54b2fea';
 const SHELL = [
   './',
   'app.js',
